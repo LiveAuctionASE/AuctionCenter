@@ -23,42 +23,70 @@ server with Control+C.
 ```text
 frontend/
 ├── src/
-│   ├── app/AppRouter.tsx       # Route definitions
+│   ├── app/                   # AppRouter (routes) and AuthProvider (sign-in state)
 │   ├── components/
-│   │   ├── atoms/             # Small UI elements: PageHeading
-│   │   ├── molecules/         # Small UI groups: Navigation
+│   │   ├── atoms/             # Small UI elements: PageHeading, Button, Input, Spinner
+│   │   ├── molecules/         # Small UI groups: Navigation, TextField, Card, Section,
+│   │   │                      # Alert, LoadingState, EmptyState, TableContainer
 │   │   ├── organisms/         # Larger sections: Header
 │   │   └── templates/         # Page layouts: MainLayout
-│   ├── config/env.ts          # Public environment configuration
-│   ├── hooks/                 # Reusable React hooks, added when needed
+│   ├── config/                # env.ts (environment) and navigation.ts (links by role)
+│   ├── hooks/                 # Reusable React hooks: useAuth
 │   ├── pages/                 # Components for individual routes
 │   ├── services/apiClient.ts  # Shared Axios instance
-│   ├── types/                 # Shared application types, added when needed
+│   ├── types/                 # Shared application types: User and Role
 │   ├── App.tsx                # Application component
-│   ├── index.css              # Global and layout styles
+│   ├── index.css              # Shared style variables, layout, and component styles
 │   └── main.tsx               # React entry point and BrowserRouter
-├── tests/navigation.spec.ts   # Browser acceptance tests
+├── tests/                     # Browser acceptance tests
 ├── .env.example               # Public configuration template
 └── playwright.config.ts       # Acceptance test server and browser settings
 ```
 
 Keep route-specific content in `pages/` and reusable UI in the Atomic Design
-layers. Keep backend communication in `services/`. The empty `hooks/` and `types/`
-directories contain `.gitkeep` so Git preserves them until they contain code.
+layers. Keep backend communication in `services/`.
 Add `src/assets/` for imported images or `public/` for static files when needed.
 Shared Git ignore rules live in the repository root `.gitignore`.
 
 ## Routes
 
-| URL            | Page                        |
-| -------------- | --------------------------- |
-| `/`            | Home                        |
-| `/auctions`    | Auction catalog placeholder |
-| `/login`       | Login placeholder           |
-| Any other path | Not found, with a link home |
+| URL            | Page                                 |
+| -------------- | ------------------------------------ |
+| `/`            | Home                                 |
+| `/auctions`    | Auction catalog placeholder          |
+| `/login`       | Login placeholder                    |
+| `/style-guide` | Shared components (development only) |
+| Any other path | Not found, with a link home          |
 
 `AppRouter` renders the matching page inside `MainLayout` through React Router's
 `Outlet`. The layout keeps the shared header and navigation visible on every page.
+
+On screens narrower than 48rem (768px) the navigation is behind a **Menu**
+button. It closes after choosing a page, on browser Back/Forward, and with Escape.
+
+## Shared components
+
+Use these instead of writing new markup and styles. Open
+<http://localhost:5173/style-guide> while `npm run dev` runs to see them all.
+
+| Component         | Use it for                                                                                                          |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `Button`          | Actions, `primary` or `secondary`. `isLoading` shows a spinner and disables it, so a form cannot be submitted twice |
+| `ButtonLink`      | A link that looks like a button                                                                                     |
+| `TextField`       | A labelled input with optional `hint` and `error`, linked for screen readers                                        |
+| `Card`, `Section` | Grouped content and titled page sections                                                                            |
+| `LoadingState`    | Content that is still loading                                                                                       |
+| `Alert`           | `tone="error"` (optional `onRetry`) or `tone="success"` messages                                                    |
+| `EmptyState`      | A list with nothing to show yet                                                                                     |
+| `TableContainer`  | Wraps a `<table>` so it scrolls inside its frame on small screens                                                   |
+
+Colours, spacing, borders, and the radius are CSS variables at the top of
+`index.css`.
+
+There is no login logic yet. `AuthProvider` treats everyone as a guest; the
+login feature should set the user there. `config/navigation.ts` decides which
+links guests, members, and each role see. The roles and member paths are
+placeholders until the backend defines them.
 
 ## Environment and API client
 
