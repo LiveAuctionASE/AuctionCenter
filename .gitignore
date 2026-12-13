@@ -1,0 +1,28 @@
+# Dependencies and generated files for all applications
+node_modules/
+dist/
+dist-ssr/
+coverage/
+playwright-report/
+test-results/
+
+# Local configuration
+.env
+.env.*
+!.env.example
+*.local
+
+# Machine-specific files
+.DS_Store
+*.log
+logs/
+
+# Editor files
+**/.vscode/*
+!**/.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
