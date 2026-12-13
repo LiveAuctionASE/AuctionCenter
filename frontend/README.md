@@ -1,8 +1,8 @@
 # LiveBid frontend
 
 React, TypeScript, and Vite application for LiveBid Auction Center. This setup
-provides placeholder navigation and development tooling; the auction and login
-features will be implemented in later tasks.
+provides the shared layout, the auction and lot pages (with sample data until the
+backend is ready), and development tooling. Login and bidding come in later tasks.
 
 ## Local setup
 
@@ -25,19 +25,25 @@ frontend/
 ├── src/
 │   ├── app/                   # AppRouter (routes) and AuthProvider (sign-in state)
 │   ├── components/
-│   │   ├── atoms/             # Small UI elements: PageHeading, Button, Input, Spinner
+│   │   ├── atoms/             # Small UI elements: PageHeading, Button, Input, Spinner,
+│   │   │                      # LotImage
 │   │   ├── molecules/         # Small UI groups: Navigation, TextField, Card, Section,
-│   │   │                      # Alert, LoadingState, EmptyState, TableContainer
+│   │   │                      # Alert, LoadingState, EmptyState, TableContainer, LotCard
 │   │   ├── organisms/         # Larger sections: Header
 │   │   └── templates/         # Page layouts: MainLayout
 │   ├── config/                # env.ts (environment) and navigation.ts (links by role)
-│   ├── hooks/                 # Reusable React hooks: useAuth
+│   ├── hooks/                 # Reusable React hooks: useAuth, useAsyncData
 │   ├── pages/                 # Components for individual routes
-│   ├── services/apiClient.ts  # Shared Axios instance
-│   ├── types/                 # Shared application types: User and Role
+│   ├── services/
+│   │   ├── apiClient.ts       # Shared Axios instance
+│   │   ├── auctionService.ts  # Auction and lot requests
+│   │   └── sampleData.ts      # Sample auctions and lots used until the API is ready
+│   ├── types/                 # Shared application types: User, Role, Auction, Lot
+│   ├── utils/format.ts        # Price and date formatting
 │   ├── App.tsx                # Application component
 │   ├── index.css              # Shared style variables, layout, and component styles
 │   └── main.tsx               # React entry point and BrowserRouter
+├── public/images/             # Static files, such as the lot image placeholder
 ├── tests/                     # Browser acceptance tests
 ├── .env.example               # Public configuration template
 └── playwright.config.ts       # Acceptance test server and browser settings
@@ -45,18 +51,20 @@ frontend/
 
 Keep route-specific content in `pages/` and reusable UI in the Atomic Design
 layers. Keep backend communication in `services/`.
-Add `src/assets/` for imported images or `public/` for static files when needed.
+Add `src/assets/` for imported images when needed.
 Shared Git ignore rules live in the repository root `.gitignore`.
 
 ## Routes
 
-| URL            | Page                                 |
-| -------------- | ------------------------------------ |
-| `/`            | Home                                 |
-| `/auctions`    | Auction catalog placeholder          |
-| `/login`       | Login placeholder                    |
-| `/style-guide` | Shared components (development only) |
-| Any other path | Not found, with a link home          |
+| URL                                | Page                                            |
+| ---------------------------------- | ----------------------------------------------- |
+| `/`                                | Home                                            |
+| `/auctions`                        | List of auctions                                |
+| `/auctions/:auctionId`             | Auction details and its lots                    |
+| `/auctions/:auctionId/lots/:lotId` | Lot details: image, description, price, closing |
+| `/login`                           | Login placeholder                               |
+| `/style-guide`                     | Shared components (development only)            |
+| Any other path                     | Not found, with a link home                     |
 
 `AppRouter` renders the matching page inside `MainLayout` through React Router's
 `Outlet`. The layout keeps the shared header and navigation visible on every page.
@@ -74,7 +82,7 @@ Use these instead of writing new markup and styles. Open
 | `Button`          | Actions, `primary` or `secondary`. `isLoading` shows a spinner and disables it, so a form cannot be submitted twice |
 | `ButtonLink`      | A link that looks like a button                                                                                     |
 | `TextField`       | A labelled input with optional `hint` and `error`, linked for screen readers                                        |
-| `Card`, `Section` | Grouped content and titled page sections                                                                            |
+| `Card`, `Section` | Grouped content and titled page sections. `Card` takes an optional `media` (an image above the title)               |
 | `LoadingState`    | Content that is still loading                                                                                       |
 | `Alert`           | `tone="error"` (optional `onRetry`) or `tone="success"` messages                                                    |
 | `EmptyState`      | A list with nothing to show yet                                                                                     |
@@ -87,6 +95,29 @@ There is no login logic yet. `AuthProvider` treats everyone as a guest; the
 login feature should set the user there. `config/navigation.ts` decides which
 links guests, members, and each role see. The roles and member paths are
 placeholders until the backend defines them.
+
+## Auctions and lots
+
+The auction pages read their data through `services/auctionService.ts`:
+
+| Function                    | Planned endpoint                |
+| --------------------------- | ------------------------------- |
+| `getAuctions()`             | `GET /auctions`                 |
+| `getAuction(auctionId)`     | `GET /auctions/:auctionId`      |
+| `getAuctionLots(auctionId)` | `GET /auctions/:auctionId/lots` |
+| `getLot(lotId)`             | `GET /lots/:lotId`              |
+
+Until the backend exists, these functions return the sample data in
+`services/sampleData.ts`. When an endpoint is ready, replace the sample return
+in that function with the `apiClient` line written above it in a comment. The
+pages do not change. `getAuction` and `getLot` should return `null` for a 404
+response so the pages show **not found**. Agree on the endpoints and the
+`Auction` and `Lot` fields in `types/auction.ts` with the backend team first.
+
+`hooks/useAsyncData.ts` gives each page its loading, error (with **Try again**),
+and data states. A lot without `imageUrl` shows
+`public/images/lot-placeholder.svg`. Prices are shown in euros and times in the
+browser's time zone (`utils/format.ts`).
 
 ## Environment and API client
 
@@ -107,7 +138,7 @@ import { apiClient } from './apiClient';
 const response = await apiClient.get('/auctions');
 ```
 
-The placeholder pages make no API requests and run without a backend.
+The pages make no API requests yet and run without a backend.
 Authentication, CORS, and live-update transport need to be agreed with the backend
 team before implementing those features.
 
@@ -143,8 +174,9 @@ npm run test:e2e
 
 Stop a manually started Vite server on port 5173 before running the tests.
 Playwright starts and stops its own server. Tests cover page navigation, active
-links, refresh on nested routes, browser Back/Forward, runtime errors, and the
-not-found fallback. They do not require a backend.
+links, refresh on nested routes, browser Back/Forward, runtime errors, the
+not-found fallback, the shared components, and the auction and lot pages with
+the sample data. They do not require a backend.
 
 For Linux CI, install Chromium with `npx playwright install --with-deps chromium`.
 Run all checks with `frontend/` as the working directory. Coordinate the shared
