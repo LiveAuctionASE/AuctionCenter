@@ -334,6 +334,17 @@ tbody tr:last-child td {
   gap: var(--space-md);
   max-width: 30rem;
 }
+.auth-page {
+  max-width: 30rem;
+}
+.form-links {
+  display: grid;
+  gap: var(--space-sm);
+  margin-top: var(--space-lg);
+}
+.form-links p {
+  margin: 0;
+}
 
 .back-link {
   display: inline-block;

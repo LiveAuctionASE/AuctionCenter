@@ -4,6 +4,9 @@ const pages = [
   { path: '/', heading: 'Welcome to LiveBid' },
   { path: '/auctions', heading: 'Auctions' },
   { path: '/login', heading: 'Login' },
+  { path: '/register', heading: 'Register' },
+  { path: '/forgot-password', heading: 'Forgot password' },
+  { path: '/reset-password?token=test', heading: 'Reset password' },
   { path: '/unknown-page', heading: 'Page not found' },
 ];
 
