@@ -21,6 +21,7 @@ export const navItems: NavItem[] = [
   { to: '/admin', label: 'Admin', audience: 'member', roles: ['admin'] },
   { to: '/account', label: 'My account', audience: 'member' },
   { to: '/login', label: 'Login', audience: 'guest' },
+  { to: '/register', label: 'Register', audience: 'guest' },
 ];
 
 export function isNavItemVisible(item: NavItem, user: User | null) {

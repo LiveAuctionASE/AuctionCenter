@@ -5,3 +5,19 @@ export type User = {
   name: string;
   roles: Role[];
 };
+
+export type LoginDetails = {
+  email: string;
+  password: string;
+};
+
+export type RegisterDetails = {
+  name: string;
+  email: string;
+  password: string;
+};
+
+export type ResetPasswordDetails = {
+  token: string;
+  password: string;
+};

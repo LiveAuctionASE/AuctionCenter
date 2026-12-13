@@ -1,8 +1,9 @@
 # LiveBid frontend
 
 React, TypeScript, and Vite application for LiveBid Auction Center. This setup
-provides the shared layout, the auction and lot pages (with sample data until the
-backend is ready), and development tooling. Login and bidding come in later tasks.
+provides the shared layout, the auction and lot pages (with sample data until
+the backend is ready), the login, register, and password reset pages (which call
+the backend API), and development tooling. Bidding comes in a later task.
 
 ## Local setup
 
@@ -23,7 +24,7 @@ server with Control+C.
 ```text
 frontend/
 ├── src/
-│   ├── app/                   # AppRouter (routes) and AuthProvider (sign-in state)
+│   ├── app/                   # AppRouter (routes) and AuthProvider (signed-in user)
 │   ├── components/
 │   │   ├── atoms/             # Small UI elements: PageHeading, Button, Input, Spinner,
 │   │   │                      # LotImage
@@ -37,9 +38,10 @@ frontend/
 │   ├── services/
 │   │   ├── apiClient.ts       # Shared Axios instance
 │   │   ├── auctionService.ts  # Auction and lot requests
+│   │   ├── authService.ts     # Login, register, and password reset requests
 │   │   └── sampleData.ts      # Sample auctions and lots used until the API is ready
 │   ├── types/                 # Shared application types: User, Role, Auction, Lot
-│   ├── utils/format.ts        # Price and date formatting
+│   ├── utils/                 # format.ts (prices, dates), validation.ts (form checks)
 │   ├── App.tsx                # Application component
 │   ├── index.css              # Shared style variables, layout, and component styles
 │   └── main.tsx               # React entry point and BrowserRouter
@@ -62,7 +64,10 @@ Shared Git ignore rules live in the repository root `.gitignore`.
 | `/auctions`                        | List of auctions                                |
 | `/auctions/:auctionId`             | Auction details and its lots                    |
 | `/auctions/:auctionId/lots/:lotId` | Lot details: image, description, price, closing |
-| `/login`                           | Login placeholder                               |
+| `/login`                           | Login                                           |
+| `/register`                        | Register a new account                          |
+| `/forgot-password`                 | Request a password reset link                   |
+| `/reset-password?token=…`          | Choose a new password, opened from the link     |
 | `/style-guide`                     | Shared components (development only)            |
 | Any other path                     | Not found, with a link home                     |
 
@@ -91,10 +96,8 @@ Use these instead of writing new markup and styles. Open
 Colours, spacing, borders, and the radius are CSS variables at the top of
 `index.css`.
 
-There is no login logic yet. `AuthProvider` treats everyone as a guest; the
-login feature should set the user there. `config/navigation.ts` decides which
-links guests, members, and each role see. The roles and member paths are
-placeholders until the backend defines them.
+`config/navigation.ts` decides which links guests, members, and each role see.
+The roles and member paths are placeholders until the backend defines them.
 
 ## Auctions and lots
 
@@ -119,6 +122,37 @@ and data states. A lot without `imageUrl` shows
 `public/images/lot-placeholder.svg`. Prices are shown in euros and times in the
 browser's time zone (`utils/format.ts`).
 
+## Login, register, and password reset
+
+`AuthProvider` keeps the signed-in user and gives pages `login`, `register`, and
+`logout` through `useAuth()`. After logging in or registering, the user goes to
+the home page and the header shows their name and **Log out**. The user is kept
+in memory, so reloading the page signs out. How the session is kept (cookie or
+token) needs to be agreed with the backend team.
+
+The forms check the fields before sending: a valid email, a password of at least
+8 characters for new passwords, and matching confirmation. Errors appear under
+each field and the first one gets focus. While a form is sending, its button
+shows a spinner and cannot be pressed again.
+
+`services/authService.ts` sends the forms to the backend API. The endpoints and
+error statuses are proposals; agree on them with the backend team:
+
+| Function               | Request                      | Body                        | Answer                                     |
+| ---------------------- | ---------------------------- | --------------------------- | ------------------------------------------ |
+| `login`                | `POST /auth/login`           | `email`, `password`         | The `User`, or 401 for a wrong login       |
+| `register`             | `POST /auth/register`        | `name`, `email`, `password` | The new `User`, or 409 if the email exists |
+| `requestPasswordReset` | `POST /auth/forgot-password` | `email`                     | Success, whether or not the account exists |
+| `resetPassword`        | `POST /auth/reset-password`  | `token`, `password`         | Success, or 400 for an invalid token       |
+
+The backend sends the reset email with a link to
+`/reset-password?token=…`. The forgot password page always shows the same
+message, so it does not reveal which emails have accounts.
+
+Until the backend is running, the forms show "Something went wrong. Please try
+again." The browser tests answer these requests themselves, so they run without
+a backend.
+
 ## Environment and API client
 
 `.env.example` defines `VITE_API_BASE_URL=http://localhost:3000/api`.
@@ -138,7 +172,8 @@ import { apiClient } from './apiClient';
 const response = await apiClient.get('/auctions');
 ```
 
-The pages make no API requests yet and run without a backend.
+The auction pages use sample data and run without a backend. The login,
+register, and password reset forms call the API, so they need the backend.
 Authentication, CORS, and live-update transport need to be agreed with the backend
 team before implementing those features.
 
@@ -175,8 +210,8 @@ npm run test:e2e
 Stop a manually started Vite server on port 5173 before running the tests.
 Playwright starts and stops its own server. Tests cover page navigation, active
 links, refresh on nested routes, browser Back/Forward, runtime errors, the
-not-found fallback, the shared components, and the auction and lot pages with
-the sample data. They do not require a backend.
+not-found fallback, the shared components, the auction and lot pages, and the
+login, register, and password reset forms. They do not require a backend.
 
 For Linux CI, install Chromium with `npx playwright install --with-deps chromium`.
 Run all checks with `frontend/` as the working directory. Coordinate the shared
