@@ -1,0 +1,19 @@
+{
+  "name": "auctioncenter-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AuctionCenter backend microservices",
+  "workspaces": [
+    "apps/api-gateway",
+    "apps/users-service",
+    "apps/auction-service",
+    "apps/bidding-service",
+    "apps/notification-service",
+    "apps/order-payment-service",
+    "apps/realtime-service"
+  ],
+  "scripts": {
+    "build:gateway": "npm run build --workspace=apps/api-gateway",
+    "start:gateway": "npm run start:dev --workspace=apps/api-gateway"
+  }
+}
