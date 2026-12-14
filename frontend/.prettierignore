@@ -4,5 +4,6 @@ coverage
 package-lock.json
 playwright-report
 test-results
+reports
 .env
 .env.*

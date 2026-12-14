@@ -19,6 +19,10 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+    rules: {
+      complexity: ['error', 15],
+      'max-depth': ['error', 4],
+    },
   },
   prettier,
 ]);
