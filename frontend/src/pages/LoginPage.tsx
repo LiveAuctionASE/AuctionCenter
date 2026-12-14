@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { safeReturnTo } from '../utils/access';
 import { Button } from '../components/atoms/Button';
 import { PageHeading } from '../components/atoms/PageHeading';
 import { Alert } from '../components/molecules/Alert';
@@ -11,8 +12,9 @@ import { emailError, focusFirstInvalid } from '../utils/validation';
 type LoginErrors = { email?: string; password?: string };
 
 export function LoginPage() {
-  const { login } = useAuth();
+  const { login, status } = useAuth();
   const navigate = useNavigate();
+  const [search] = useSearchParams();
   const [errors, setErrors] = useState<LoginErrors>({});
   const [formError, setFormError] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -40,7 +42,7 @@ export function LoginPage() {
     setIsSubmitting(true);
     try {
       await login({ email, password });
-      navigate('/', { replace: true });
+      navigate(safeReturnTo(search.get('returnTo')), { replace: true });
     } catch (error) {
       setFormError(
         error instanceof AuthError && error.code === 'invalid-credentials'
@@ -55,6 +57,11 @@ export function LoginPage() {
     <div className="auth-page">
       <PageHeading>Login</PageHeading>
       <p>Log in to bid on lots and follow your auctions.</p>
+      {search.get('passwordChanged') === '1' && (
+        <Alert tone="success" title="Password changed">
+          Log in with your new password.
+        </Alert>
+      )}
       <form className="form" noValidate onSubmit={handleSubmit}>
         {formError && (
           <Alert tone="error" title="Login failed">
@@ -80,7 +87,11 @@ export function LoginPage() {
           required
         />
         <div className="button-row">
-          <Button type="submit" isLoading={isSubmitting}>
+          <Button
+            type="submit"
+            isLoading={isSubmitting}
+            disabled={status === 'loading'}
+          >
             {isSubmitting ? 'Logging in…' : 'Log in'}
           </Button>
         </div>
@@ -88,7 +99,10 @@ export function LoginPage() {
       <div className="form-links">
         <Link to="/forgot-password">Forgot your password?</Link>
         <p>
-          No account yet? <Link to="/register">Register</Link>
+          No account yet?{' '}
+          <Link to={`/register${search.toString() ? `?${search}` : ''}`}>
+            Register
+          </Link>
         </p>
       </div>
     </div>

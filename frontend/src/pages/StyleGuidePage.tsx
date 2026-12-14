@@ -37,12 +37,46 @@ const auctions = [
 
 const previewUsers: Array<{ label: string; user: User | null }> = [
   { label: 'Guest', user: null },
-  { label: 'Bidder', user: { id: '1', name: 'Alex', roles: ['bidder'] } },
   {
-    label: 'Seller',
-    user: { id: '2', name: 'Sam', roles: ['bidder', 'seller'] },
+    label: 'Bidder',
+    user: {
+      id: '1',
+      name: 'Alex',
+      email: 'alex@example.com',
+      status: 'active',
+      roles: ['bidder'],
+    },
   },
-  { label: 'Admin', user: { id: '3', name: 'Ada', roles: ['admin'] } },
+  {
+    label: 'Cataloguer',
+    user: {
+      id: '2',
+      name: 'Sam',
+      email: 'sam@example.com',
+      status: 'active',
+      roles: ['bidder', 'cataloguer'],
+    },
+  },
+  {
+    label: 'Auction manager',
+    user: {
+      id: '4',
+      name: 'Jo',
+      email: 'jo@example.com',
+      status: 'active',
+      roles: ['auction-manager'],
+    },
+  },
+  {
+    label: 'Admin',
+    user: {
+      id: '3',
+      name: 'Ada',
+      email: 'ada@example.com',
+      status: 'active',
+      roles: ['admin'],
+    },
+  },
 ];
 
 // Development-only overview of the shared components.

@@ -1,3 +1,4 @@
+import { AuctionAccessPanel } from '../components/organisms/AuctionAccessPanel';
 import { Link, useParams } from 'react-router';
 import { LotImage } from '../components/atoms/LotImage';
 import { PageHeading } from '../components/atoms/PageHeading';
@@ -53,6 +54,7 @@ export function LotDetailsPage() {
           </dl>
         </div>
       </div>
+      <AuctionAccessPanel auctionId={auctionId} lot={lot} />
     </>
   );
 }
