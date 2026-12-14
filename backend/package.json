@@ -13,7 +13,13 @@
     "apps/realtime-service"
   ],
   "scripts": {
+    "build": "npm run build --workspace=apps/users-service && npm run build --workspace=apps/api-gateway",
     "build:gateway": "npm run build --workspace=apps/api-gateway",
-    "start:gateway": "npm run start:dev --workspace=apps/api-gateway"
+    "build:users": "npm run build --workspace=apps/users-service",
+    "start:gateway": "npm run start:dev --workspace=apps/api-gateway",
+    "start:users": "npm run start:dev --workspace=apps/users-service",
+    "lint": "npm run lint --workspace=apps/users-service && npm run lint --workspace=apps/api-gateway",
+    "test": "npm run test --workspace=apps/users-service && npm run test --workspace=apps/api-gateway",
+    "test:e2e": "npm run test:e2e --workspace=apps/users-service && npm run test:e2e --workspace=apps/api-gateway"
   }
 }
