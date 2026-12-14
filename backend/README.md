@@ -105,17 +105,49 @@ docker compose down
 Do not use `docker compose down -v` unless you intentionally want
 to delete the database volume and its stored data.
 
+## Automated smoke test
+
+Start the backend containers before running the smoke test.
+
+Run the following command from the repository root using Bash
+and curl:
+
+```bash
+bash backend/scripts/smoke-container.sh
+```
+
+The smoke test verifies:
+
+- API Gateway HTTP availability.
+- Users Service HTTP availability.
+- Successful database connection.
+
+The expected result is:
+
+```text
+Backend container smoke tests passed.
+```
+
+The script exits with a non-zero status if a check fails.
+
 ## Verification
 
-The Docker setup was verified locally using:
+The following checks passed during local testing:
 
 - API Gateway and Users Service Docker builds.
 - Docker Compose configuration validation.
-- Container health checks.
+- PostgreSQL container health check.
+- API Gateway container health check.
+- Users Service container health check.
 - PostgreSQL service account verification.
 - Users Service database connection.
 - Database persistence after container recreation.
-- Commit-tagged Docker image builds and deployment.
+- Commit-tagged Docker image builds.
+- Deployment of commit-tagged Docker images.
+- Automated backend container smoke test.
+
+Rollback instructions are documented but rollback has not yet
+been tested.
 
 Automated Docker smoke tests in CI and full-stack integration
 testing remain follow-up work.
