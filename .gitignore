@@ -5,6 +5,8 @@ dist-ssr/
 coverage/
 playwright-report/
 test-results/
+reports/
+/frontend-image.tar.gz
 
 # Local configuration
 .env

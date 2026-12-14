@@ -183,16 +183,20 @@ See [Vite environment variables](https://vite.dev/guide/env-and-mode).
 
 ## Development checks
 
-| Command                | Purpose                                                          |
-| ---------------------- | ---------------------------------------------------------------- |
-| `npm run dev`          | Start Vite with hot reload                                       |
-| `npm run build`        | Type-check the app, configuration, and tests; build into `dist/` |
-| `npm run preview`      | Preview the production build locally                             |
-| `npm run lint`         | Check TypeScript and React rules with no warnings allowed        |
-| `npm run lint:fix`     | Apply automatic ESLint fixes                                     |
-| `npm run format`       | Format source and configuration with Prettier                    |
-| `npm run format:check` | Verify formatting without editing files                          |
-| `npm run test:e2e`     | Run navigation acceptance tests in Chromium                      |
+| Command                       | Purpose                                                          |
+| ----------------------------- | ---------------------------------------------------------------- |
+| `npm run dev`                 | Start Vite with hot reload                                       |
+| `npm run build`               | Type-check the app, configuration, and tests; build into `dist/` |
+| `npm run preview`             | Preview the production build locally                             |
+| `npm run lint`                | Check TypeScript and React rules with no warnings allowed        |
+| `npm run lint:fix`            | Apply automatic ESLint fixes                                     |
+| `npm run format`              | Format source and configuration with Prettier                    |
+| `npm run format:check`        | Verify formatting without editing files                          |
+| `npm run test:e2e`            | Run navigation acceptance tests in Chromium                      |
+| `npm test`                    | Run unit tests once with Vitest                                  |
+| `npm run test:coverage`       | Run unit tests and produce HTML and LCOV coverage                |
+| `npm run quality:duplication` | Check source and test code for duplicate blocks                  |
+| `npm run check`               | Run the complete frontend quality gate locally                   |
 
 ESLint checks code quality. Prettier formats files. `eslint-config-prettier`
 disables conflicting lint rules and is the last ESLint configuration entry.
@@ -214,8 +218,7 @@ not-found fallback, the shared components, the auction and lot pages, and the
 login, register, and password reset forms. They do not require a backend.
 
 For Linux CI, install Chromium with `npx playwright install --with-deps chromium`.
-Run all checks with `frontend/` as the working directory. Coordinate the shared
-workflow and course quality gate with the infrastructure owner.
+Run npm checks with `frontend/` as the working directory.
 
 Commit `package-lock.json`; exclude `node_modules/`, `dist/`, local environment
 files, and generated test results. Teammates and CI should use `npm ci` to install
@@ -227,3 +230,110 @@ Deploy `dist/` after `npm run build`. Configure the web server to serve
 `index.html` for frontend routes such as `/auctions` and `/login`; preserve normal
 handling for API requests and static assets. Set production `VITE_` values before
 the build because they are embedded at build time.
+
+## CI and quality gate
+
+The root `.github/workflows/frontend-ci.yml` runs for every pull request, pushes
+to `main`, and manual dispatch. It intentionally has no path filter, so a required
+status check is always produced, including when another team changes its folder.
+Node comes from `.nvmrc`, dependencies from `npm ci`, and npm downloads are cached
+using `package-lock.json`. The workflow needs no backend, registry login, or secrets.
+
+The **Frontend quality gate** passes only when both the checks and Docker jobs
+succeed. Make this status required in the repository's `main` branch protection
+or ruleset, together with approval by at least one other team member. An admin
+must configure those settings; this change does not alter repository permissions.
+
+| Gate                        | Policy                                                                                                                      |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Defects and maintainability | ESLint TypeScript/React rules, zero warnings; TypeScript strict checks                                                      |
+| Complexity                  | Maximum cyclomatic complexity 15 per function and nesting depth 4, including tests                                          |
+| Formatting                  | Prettier must pass                                                                                                          |
+| Duplication                 | At most 5% duplicated lines in `src/` and `tests/`; blocks must have at least 10 lines and 100 tokens                       |
+| Unit tests                  | All Vitest tests pass; form validation has at least 80% lines, statements, branches, and functions                          |
+| Acceptance tests            | All Chromium tests pass; no committed `test.only`; two CI retries with retained failure traces and screenshots              |
+| Build and container         | Production build, Docker build, health endpoint, real JS asset, nested route fallback, and missing asset/API responses pass |
+
+ESLint plus TypeScript and jscpd provide the frontend's combined analysis instead
+of introducing a separately operated SonarQube server. The decision and limitations
+are recorded in `docs/adr/0001-frontend-ci-and-docker.md` at repository root.
+Review findings and test quality alongside the reports; a coverage percentage
+alone does not demonstrate acceptance criteria.
+
+Vitest tests validate email/password boundaries, focus behavior, euro/date
+formatting, and the proposed authentication service contract, including API
+failures and account recovery. Coverage reports include **all** frontend TS/TSX
+source (except type declarations), so UI coverage gaps remain visible. The 80%
+threshold currently applies to `src/utils/validation.ts` only; it is not an 80%
+whole-application coverage claim. Extend the enforced scope when adding unit or
+component tests. Browser test coverage is separate and is not merged into LCOV.
+
+Playwright tests the development application, including the development-only style
+guide. The Docker job separately tests the built serving layer. Mocked API tests
+do not verify the real backend, CORS, token expiry, single-use recovery, bid
+ordering, or concurrent bidding. Add full-stack acceptance and performance tests
+with the backend team as these workflows become available. Link feature issues
+and acceptance criteria to their tests and PRs as the project grows.
+
+Each Actions run retains these artifacts for 14 days:
+
+- `frontend-reports-<sha>`: coverage HTML/LCOV, duplication JSON/HTML, and Playwright HTML with failure details.
+- `frontend-dist-<sha>`: the production web bundle.
+- `frontend-image-<sha>`: `frontend-image.tar.gz`, containing `livebid-frontend:<sha>`.
+
+Failed runs upload whichever reports were generated. No image is published to an
+external registry and no server deployment is triggered automatically.
+Preserve release images outside the short-lived Actions artifacts for long-term
+rollback. The CI image uses the example local API URL until the team agrees on
+its deployment endpoint.
+
+## Docker deployment and rollback
+
+Run Compose commands from the **repository root**. Docker builds the app with Node
+24, then copies only `dist/` into Nginx. The serving process runs as `nginx` on
+container port 8080, with a read-only filesystem, a temporary `/tmp`, and no Linux
+capabilities. It has no application data or database migrations.
+
+```bash
+docker compose up --build -d frontend
+docker compose ps
+bash frontend/scripts/smoke-container.sh
+docker compose down
+```
+
+Open <http://localhost:8080>. Docker is for production-style preview; continue
+using `npm run dev` for hot reload. The health check is `/healthz`. Nginx serves
+`index.html` for nested frontend URLs and returns 404 for missing assets and
+`/api` requests. It does not proxy the backend.
+
+Set public API configuration **before building**; container runtime environment
+variables cannot change the compiled Vite bundle:
+
+```bash
+VITE_API_BASE_URL=https://api.example.com/api FRONTEND_IMAGE_TAG=demo-1 docker compose build frontend
+FRONTEND_IMAGE_TAG=demo-1 docker compose up -d --no-build frontend
+```
+
+The URL is used by the user's browser, so it must be reachable from that browser;
+Docker service names such as `backend` will not work there. The backend must allow
+the frontend origin through CORS. Never put secrets in `VITE_` variables or build
+arguments. Local `.env` files and generated results are excluded from the build
+context. To use a different local port, prefix both Compose and the smoke script
+with `FRONTEND_PORT=8081`. The default binds to localhost; a shared server needs
+an agreed ingress, hostname, and TLS configuration.
+
+To deploy the exact CI image, download and unzip the `frontend-image-<sha>` artifact
+on a Docker host with the same architecture as the CI runner (Linux amd64):
+
+```bash
+docker image load --input frontend-image.tar.gz
+FRONTEND_IMAGE_TAG=<sha> docker compose up -d --no-build frontend
+bash frontend/scripts/smoke-container.sh
+```
+
+Replace `<sha>` with the artifact's commit SHA. For rollback, load a previously
+retained image archive and run the same command with its SHA, then rerun the smoke
+check. `docker compose logs frontend` shows serving failures. If the API URL
+changes, create a new build rather than retagging an existing release. Backend,
+database, monitoring, mobile packaging, and shared scaling/deployment remain team
+integration work; this Compose file contains only the frontend service.

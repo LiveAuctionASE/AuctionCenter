@@ -1,0 +1,10 @@
+{
+  "path": ["src", "tests"],
+  "format": ["typescript", "tsx", "css"],
+  "threshold": 5,
+  "minLines": 10,
+  "minTokens": 100,
+  "reporters": ["console", "json", "html"],
+  "output": "reports/duplication",
+  "gitignore": true
+}

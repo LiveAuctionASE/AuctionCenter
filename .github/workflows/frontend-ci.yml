@@ -1,0 +1,114 @@
+name: Frontend CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Frontend checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: ESLint (including complexity and test code)
+        run: npm run lint
+      - name: Formatting
+        run: npm run format:check
+      - name: Duplication analysis
+        run: npm run quality:duplication
+      - name: Unit tests and coverage
+        run: npm run test:coverage
+      - name: TypeScript and production build
+        run: npm run build
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Browser acceptance tests (mocked API)
+        run: npm run test:e2e
+      - name: Save quality and test reports
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-reports-${{ github.sha }}
+          path: |
+            frontend/coverage/
+            frontend/reports/
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 14
+      - name: Save production bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-dist-${{ github.sha }}
+          path: frontend/dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  docker:
+    name: Frontend Docker
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FRONTEND_IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build versioned frontend image
+        run: docker compose build frontend
+      - name: Start frontend
+        run: docker compose up -d --no-build frontend
+      - name: Verify container and SPA routing
+        run: bash frontend/scripts/smoke-container.sh
+      - name: Save versioned image
+        run: docker image save "livebid-frontend:$FRONTEND_IMAGE_TAG" | gzip > frontend-image.tar.gz
+      - name: Upload Docker image
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-image-${{ github.sha }}
+          path: frontend-image.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+      - name: Container logs
+        if: ${{ failure() }}
+        run: docker compose logs frontend
+      - name: Stop frontend
+        if: ${{ always() }}
+        run: docker compose down
+
+  quality-gate:
+    name: Frontend quality gate
+    if: ${{ always() }}
+    needs: [checks, docker]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require all frontend jobs to pass
+        env:
+          CHECKS_RESULT: ${{ needs.checks.result }}
+          DOCKER_RESULT: ${{ needs.docker.result }}
+        run: |
+          printf '## Frontend quality gate\n\n| Check | Result |\n| --- | --- |\n| Lint, format, duplication, tests, build | %s |\n| Docker build and smoke tests | %s |\n' "$CHECKS_RESULT" "$DOCKER_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          test "$CHECKS_RESULT" = success
+          test "$DOCKER_RESULT" = success
