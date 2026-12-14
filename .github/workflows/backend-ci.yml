@@ -1,0 +1,252 @@
+
+name: Backend CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Backend checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: backend
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Apply the same complexity limits as the frontend CI.
+      - name: Configure CI complexity limits
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+
+          for (const app of fs.readdirSync('apps')) {
+            const directory = `apps/${app}`;
+
+            if (!fs.existsSync(`${directory}/package.json`)) continue;
+
+            const file = `${directory}/.oxlintrc.json`;
+            const config = JSON.parse(fs.readFileSync(file, 'utf8'));
+
+            config.rules = {
+              ...config.rules,
+              'eslint/complexity': ['error', { max: 15 }],
+              'eslint/max-depth': ['error', { max: 4 }]
+            };
+
+            fs.writeFileSync(file, JSON.stringify(config, null, 2));
+          }
+          NODE
+
+      - name: Linting and complexity analysis
+        run: npm run lint --workspaces -- --deny-warnings
+
+      - name: Formatting check
+        run: |
+          npm exec --no --workspaces -- prettier --check \
+            "src/**/*.ts" "test/**/*.ts"
+
+      - name: Duplication analysis
+        run: |
+          npm exec --yes --package=jscpd@5.4.3 -- jscpd \
+            --threshold 5 \
+            --min-lines 10 \
+            --min-tokens 100 \
+            --format typescript \
+            --ignore "**/node_modules/**,**/dist/**,**/coverage/**" \
+            --reporters console,json,html \
+            --output reports/duplication \
+            apps
+
+      - name: TypeScript and production build
+        run: npm run build --workspaces
+
+      - name: Unit tests and coverage
+        env:
+          NODE_OPTIONS: --experimental-vm-modules
+        run: |
+          npm exec --no --workspaces -- jest \
+            --ci \
+            --runInBand \
+            --coverage \
+            --json \
+            --outputFile=unit-results.json
+
+      - name: Save quality and test reports
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-reports-${{ github.sha }}
+          path: |
+            backend/apps/*/coverage/
+            backend/apps/*/unit-results.json
+            backend/reports/
+          retention-days: 14
+
+  integration:
+    name: Backend integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: backend
+        shell: bash
+
+    # Temporary CI-only database configuration.
+    # Values match the committed backend .env.example.
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+      DB_NAME: auctioncenter_db
+      DB_USER: users_service_user
+      DB_PASSWORD: change_me
+      DB_SCHEMA: public
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Production build
+        run: npm run build --workspaces
+
+      - name: Prepare database configuration
+        run: cp .env.example .env
+
+      - name: Start PostgreSQL
+        run: docker compose up -d --wait postgres
+
+      - name: Verify database connection
+        run: |
+          for _ in {1..30}; do
+            if docker compose exec -T \
+              -e PGPASSWORD="$DB_PASSWORD" postgres \
+              psql -h 127.0.0.1 \
+              -U "$DB_USER" \
+              -d "$DB_NAME" \
+              -c "SELECT 1"; then
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "Database connection failed"
+          exit 1
+
+      - name: Backend API smoke tests
+        run: |
+          mkdir -p reports
+
+          (
+            cd apps/api-gateway
+            exec node dist/main.js
+          ) > reports/api-gateway.log 2>&1 &
+          gateway_pid=$!
+
+          (
+            cd apps/users-service
+            exec node dist/main.js
+          ) > reports/users-service.log 2>&1 &
+          users_pid=$!
+
+          trap 'kill "$gateway_pid" "$users_pid" 2>/dev/null || true' EXIT
+
+          curl --fail --silent --show-error \
+            --retry 15 --retry-all-errors \
+            --retry-delay 2 --max-time 5 \
+            http://127.0.0.1:3000/api
+
+          curl --fail --silent --show-error \
+            --retry 15 --retry-all-errors \
+            --retry-delay 2 --max-time 5 \
+            http://127.0.0.1:3001/api/v1/health/database \
+            | jq -e '.status == "connected"'
+
+      - name: API integration tests
+        env:
+          NODE_OPTIONS: --experimental-vm-modules
+        run: |
+          npm exec --no --workspaces -- jest \
+            --config ./test/jest-e2e.json \
+            --ci \
+            --runInBand \
+            --json \
+            --outputFile=integration-results.json
+
+      - name: Database logs
+        if: ${{ failure() }}
+        run: docker compose logs postgres
+
+      - name: Save integration reports
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-integration-${{ github.sha }}
+          path: |
+            backend/apps/*/integration-results.json
+            backend/reports/
+          retention-days: 14
+
+      - name: Stop temporary database
+        if: ${{ always() }}
+        run: docker compose down --volumes
+
+  quality-gate:
+    name: Backend quality gate
+    if: ${{ always() }}
+    needs: [checks, integration]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+
+    steps:
+      - name: Require all backend jobs to pass
+        env:
+          CHECKS_RESULT: ${{ needs.checks.result }}
+          INTEGRATION_RESULT: ${{ needs.integration.result }}
+        run: |
+          {
+            echo "## Backend quality gate"
+            echo ""
+            echo "| Check | Result |"
+            echo "| --- | --- |"
+            echo "| Code quality, build and unit tests | $CHECKS_RESULT |"
+            echo "| Database and API integration | $INTEGRATION_RESULT |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          test "$CHECKS_RESULT" = success
+          test "$INTEGRATION_RESULT" = success
