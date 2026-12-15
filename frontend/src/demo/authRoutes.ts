@@ -186,11 +186,12 @@ export const authRoutes: DemoRoute[] = [
       requireUser(ctx, ['admin']);
       const search = String(ctx.query.search ?? '').toLowerCase();
       const page = Number(ctx.query.page ?? 1);
+      const limit = Number(ctx.query.limit ?? 100);
       return ctx.state.accounts
         .filter((account) =>
           `${account.name} ${account.email}`.toLowerCase().includes(search),
         )
-        .slice((page - 1) * 100, page * 100)
+        .slice((page - 1) * limit, page * limit)
         .map(publicUser);
     },
   },

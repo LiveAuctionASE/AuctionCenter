@@ -444,3 +444,279 @@ textarea.input {
 .demo-panel .card {
   margin-block: var(--space-md);
 }
+
+.accounts-page {
+  display: grid;
+  gap: 1.5rem;
+  padding-block: 0.75rem 1.5rem;
+}
+.accounts-page-heading h1 {
+  margin: 0.25rem 0 0.75rem;
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+.accounts-eyebrow {
+  margin: 0;
+  color: var(--color-link);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.accounts-description {
+  max-width: 42rem;
+  margin: 0;
+  color: var(--color-muted);
+}
+.accounts-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: 0.75rem;
+}
+.accounts-search {
+  display: grid;
+  gap: 0.5rem;
+  flex: 1 1 18rem;
+  min-width: 0;
+  max-width: 30rem;
+}
+.accounts-page-size {
+  margin-left: auto;
+}
+.accounts-page-size .field {
+  justify-items: end;
+}
+.accounts-page-size .input {
+  width: 5.5rem;
+  appearance: none;
+  padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%234b5568' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem;
+}
+.accounts-toolbar label,
+.account-access-form .field > label,
+.account-roles legend {
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+.accounts-toolbar .input,
+.account-access-form .input {
+  border-color: var(--color-border);
+}
+.accounts-toolbar .input::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+.accounts-count {
+  min-height: 1.3125rem;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--font-size-small);
+}
+.accounts-list {
+  display: grid;
+  gap: 1.25rem;
+}
+.account-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+  align-items: start;
+  gap: 2rem;
+  min-width: 0;
+  padding: 1.5rem;
+  background: var(--color-surface);
+  border: var(--border);
+  border-radius: 0.75rem;
+  box-shadow: 0 2px 6px #17203304;
+}
+.account-summary {
+  display: flex;
+  align-items: start;
+  gap: 0.875rem;
+  min-width: 0;
+}
+.account-avatar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--color-link);
+  font-size: 0.875rem;
+  font-weight: 700;
+  background: #edf2ff;
+  border: 1px solid #dfe7fc;
+  border-radius: 50%;
+}
+.account-identity {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.account-identity h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+}
+.account-email {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: var(--font-size-small);
+}
+.account-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.875rem;
+}
+.account-status,
+.account-self {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.1875rem 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: 2rem;
+}
+.account-status-active {
+  color: var(--color-success);
+  background: var(--color-success-background);
+}
+.account-status-disabled,
+.account-self {
+  color: var(--color-muted);
+  background: #eef0f5;
+}
+.account-status > span {
+  width: 0.375rem;
+  height: 0.375rem;
+  background: currentColor;
+  border-radius: 50%;
+}
+.account-access-form {
+  width: 100%;
+  max-width: none;
+}
+.account-access-form > .form-fields {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  column-gap: 1.25rem;
+}
+.account-roles {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 1.25rem;
+  border: 0;
+  border-bottom: var(--border);
+}
+.account-roles legend {
+  padding: 0;
+}
+.account-roles-hint {
+  margin: 0.25rem 0 0.875rem;
+  color: var(--color-muted);
+  font-size: var(--font-size-small);
+}
+.account-role-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+.account-role-options .checkbox-label {
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.875rem;
+  padding: 0.625rem 0.875rem;
+  font-size: var(--font-size-small);
+  font-weight: 500;
+  border: var(--border);
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+.account-role-options .checkbox-label:has(:checked) {
+  color: var(--color-link-hover);
+  background: #f0f4ff;
+  border-color: #a4b9f1;
+}
+.account-role-options .checkbox-label:has(:focus-visible) {
+  outline: 2px solid var(--color-link);
+  outline-offset: 2px;
+}
+.account-role-options .checkbox-label:hover {
+  border-color: var(--color-link);
+}
+.account-role-options input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--color-link);
+}
+.account-access-form .form-fields > .field {
+  max-width: 15rem;
+}
+.account-access-form .form-fields > .button {
+  justify-self: end;
+}
+.accounts-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  color: var(--color-muted);
+  font-size: var(--font-size-small);
+  border-top: var(--border);
+}
+.accounts-pagination .button {
+  border-color: var(--color-border);
+}
+
+@media (max-width: 47.99rem) {
+  .accounts-page {
+    gap: 1.25rem;
+  }
+  .accounts-toolbar,
+  .account-card {
+    padding: 1.25rem;
+  }
+  .accounts-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+  .accounts-search {
+    max-width: none;
+  }
+  .account-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+  .account-summary {
+    padding-bottom: 1.25rem;
+    border-bottom: var(--border);
+  }
+}
+
+@media (max-width: 29.99rem) {
+  .account-role-options,
+  .account-access-form > .form-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .account-access-form .form-fields > .field {
+    max-width: none;
+  }
+  .account-access-form .form-fields > .button {
+    justify-self: stretch;
+  }
+}

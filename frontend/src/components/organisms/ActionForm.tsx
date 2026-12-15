@@ -12,6 +12,7 @@ import { focusFirstInvalid } from '../../utils/validation';
 export type FieldErrors = Record<string, string | undefined>;
 type Props = {
   label: string;
+  className?: string;
   submitLabel: string;
   successMessage?: string;
   resetOnSuccess?: boolean;
@@ -21,6 +22,7 @@ type Props = {
 };
 export function ActionForm({
   label,
+  className,
   submitLabel,
   successMessage = 'Changes saved.',
   resetOnSuccess = false,
@@ -69,7 +71,7 @@ export function ActionForm({
   return (
     <form
       ref={formRef}
-      className="form"
+      className={['form', className].filter(Boolean).join(' ')}
       aria-label={label}
       noValidate
       onSubmit={submit}

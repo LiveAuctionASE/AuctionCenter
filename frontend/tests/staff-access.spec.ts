@@ -44,6 +44,67 @@ test('administrators manage roles and account status', async ({ page }) => {
   await expect(page.getByText('No matching accounts.')).toBeVisible();
 });
 
+test('administrators choose page sizes and paginate search results', async ({
+  page,
+}) => {
+  const accounts = Array.from({ length: 55 }, (_, index) => ({
+    ...makeUser(),
+    id: `account-${index + 1}`,
+    name: `Account ${index + 1}`,
+    email: `account-${index + 1}@example.com`,
+  }));
+  await mockApi(page, ({ path, query }) => {
+    if (path === '/auth/session') return sessionReply(makeUser(['admin']));
+    if (path === '/admin/accounts') {
+      const matching = accounts.filter((account) =>
+        account.name.includes(query.search ?? ''),
+      );
+      const limit = Number(query.limit);
+      const offset = (Number(query.page) - 1) * limit;
+      return { json: matching.slice(offset, offset + limit) };
+    }
+  });
+  await page.goto('/admin');
+  const size = page.getByLabel('Accounts per page');
+  const next = page.getByRole('button', { name: 'Next', exact: true });
+  const previous = page.getByRole('button', { name: 'Previous', exact: true });
+  await expect(size).toHaveValue('10');
+  await expect(page.getByRole('form')).toHaveCount(10);
+  await expect(previous).toBeDisabled();
+  await next.click();
+  await expect(
+    page.getByRole('heading', { name: 'Account 11', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('Page 2', { exact: true })).toBeVisible();
+  await previous.click();
+  await expect(
+    page.getByRole('heading', { name: 'Account 1', exact: true }),
+  ).toBeVisible();
+  await next.click();
+  await expect(page.getByText('Page 2', { exact: true })).toBeVisible();
+  await size.selectOption('20');
+  await expect(page.getByRole('form')).toHaveCount(20);
+  await expect(page.getByText('Page 1', { exact: true })).toBeVisible();
+  await next.click();
+  await expect(
+    page.getByRole('heading', { name: 'Account 21', exact: true }),
+  ).toBeVisible();
+  await size.selectOption('50');
+  await expect(page.getByRole('form')).toHaveCount(50);
+  await expect(page.getByText('Page 1', { exact: true })).toBeVisible();
+  await next.click();
+  await expect(page.getByRole('form')).toHaveCount(5);
+  await expect(next).toBeDisabled();
+  await page.getByLabel('Find account').fill('Account 55');
+  await expect(page.getByRole('form')).toHaveCount(1);
+  await expect(
+    page.getByRole('heading', { name: 'Account 55', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('Page 1', { exact: true })).toBeVisible();
+  await expect(size).toHaveValue('50');
+  await expect(next).toBeDisabled();
+});
+
 test('removing your own admin role redirects to a page allowed by your remaining roles', async ({
   page,
 }) => {

@@ -12,10 +12,10 @@ import type {
   RegistrationStatus,
 } from '../types/access';
 const idPath = (id: string) => encodeURIComponent(id);
-export async function getAccounts(search = '', page = 1) {
+export async function getAccounts(search = '', page = 1, limit = 10) {
   return (
     await apiClient.get<AdminAccount[]>('/admin/accounts', {
-      params: { search, page, limit: 100 },
+      params: { search, page, limit },
     })
   ).data;
 }
