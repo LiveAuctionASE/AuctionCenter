@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-curl --fail --silent --show-error http://127.0.0.1:3000/api
+curl --fail --silent --show-error \
+  http://127.0.0.1:3000/api/health
+
+curl --fail --silent --show-error \
+  http://127.0.0.1:3001/api/health
 
 response=$(curl --fail --silent --show-error \
-  http://127.0.0.1:3001/api/v1/health/database)
+  http://127.0.0.1:3001/api/health/database)
 
 [[ "$response" =~ \"status\"[[:space:]]*:[[:space:]]*\"connected\" ]]
 

@@ -1,31 +1,26 @@
-FROM node:24-alpine AS base
+FROM node:24-bookworm-slim AS build
 WORKDIR /app
-
 COPY package.json package-lock.json ./
-COPY apps/api-gateway/package.json ./apps/api-gateway/
-COPY apps/users-service/package.json ./apps/users-service/
-
-FROM base AS build
-RUN npm ci --workspace=apps/users-service
-COPY apps/users-service ./apps/users-service
+COPY apps/users-service/package.json apps/users-service/package.json
+COPY apps/api-gateway/package.json apps/api-gateway/package.json
+COPY docker/prepare-workspaces.sh docker/prepare-workspaces.sh
+RUN sh docker/prepare-workspaces.sh && npm ci
+COPY apps/users-service apps/users-service
 RUN npm run build --workspace=apps/users-service
 
-FROM base AS runtime
-
-ARG VCS_REF=local
-LABEL org.opencontainers.image.title="LiveBid Users Service" \
-      org.opencontainers.image.revision=$VCS_REF
-
+FROM node:24-bookworm-slim AS runtime
+ARG VERSION=dev
+LABEL org.opencontainers.image.title="auctioncenter-users-service"
+LABEL org.opencontainers.image.version="${VERSION}"
+WORKDIR /app
 ENV NODE_ENV=production
-
-RUN npm ci --omit=dev --workspace=apps/users-service
-
-COPY --from=build /app/apps/users-service/dist ./apps/users-service/dist
-
+COPY package.json package-lock.json ./
+COPY apps/users-service/package.json apps/users-service/package.json
+COPY apps/api-gateway/package.json apps/api-gateway/package.json
+COPY docker/prepare-workspaces.sh docker/prepare-workspaces.sh
+RUN sh docker/prepare-workspaces.sh && npm ci --omit=dev && chown -R node:node /app
+COPY --from=build --chown=node:node /app/apps/users-service/dist apps/users-service/dist
+WORKDIR /app/apps/users-service
 USER node
 EXPOSE 3001
-
-HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:3001/api/v1/health/database').then(async r => process.exit(r.ok && (await r.json()).status === 'connected' ? 0 : 1)).catch(() => process.exit(1))"
-
-CMD ["node", "apps/users-service/dist/main.js"]
+CMD ["node", "dist/main.js"]

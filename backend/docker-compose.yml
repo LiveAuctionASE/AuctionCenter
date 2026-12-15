@@ -8,7 +8,7 @@ services:
       - .env
 
     ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
 
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -20,43 +20,89 @@ services:
       timeout: 5s
       retries: 10
 
-  api-gateway:
-    image: livebid-api-gateway:${BACKEND_IMAGE_TAG:-local}
-    build:
-      context: .
-      dockerfile: apps/api-gateway/Dockerfile
-      args:
-        VCS_REF: ${BACKEND_IMAGE_TAG:-local}
-
-    ports:
-      - "127.0.0.1:3000:3000"
-
+  mailpit:
+    image: axllent/mailpit:v1.21
+    container_name: auctioncenter-mailpit
     restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
 
   users-service:
-    image: livebid-users-service:${BACKEND_IMAGE_TAG:-local}
     build:
       context: .
       dockerfile: apps/users-service/Dockerfile
       args:
-        VCS_REF: ${BACKEND_IMAGE_TAG:-local}
-
+        VERSION: ${IMAGE_VERSION:-dev}
+    image: auctioncenter-users-service:${IMAGE_VERSION:-dev}
+    container_name: auctioncenter-users-service
+    restart: unless-stopped
+    env_file:
+      - .env
     environment:
+      PORT: 3001
       DB_HOST: postgres
       DB_PORT: "5432"
-      DB_NAME: ${POSTGRES_DB:?POSTGRES_DB is required}
+      DB_NAME: ${POSTGRES_DB:-auctioncenter_db}
       DB_USER: users_service_user
-      DB_PASSWORD: ${USERS_SERVICE_DB_PASSWORD:?USERS_SERVICE_DB_PASSWORD is required}
+      DB_PASSWORD: ${USERS_SERVICE_DB_PASSWORD:?Set USERS_SERVICE_DB_PASSWORD in backend/.env}
       DB_SCHEMA: public
-
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_FROM: "${SMTP_FROM:-LiveBid <no-reply@localhost>}"
+      WEB_APP_ORIGIN: ${WEB_APP_ORIGIN:-http://localhost:5173}
+      COOKIE_SECURE: "false"
     ports:
-      - "127.0.0.1:3001:3001"
-
+      - "3001:3001"
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
 
+  api-gateway:
+    build:
+      context: .
+      dockerfile: apps/api-gateway/Dockerfile
+      args:
+        VERSION: ${IMAGE_VERSION:-dev}
+    image: auctioncenter-api-gateway:${IMAGE_VERSION:-dev}
+    container_name: auctioncenter-api-gateway
     restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PORT: 3000
+      USERS_SERVICE_URL: http://users-service:3001
+      USERS_SERVICE_TIMEOUT_MS: "5000"
+      WEB_APP_ORIGIN: ${WEB_APP_ORIGIN:-http://localhost:5173}
+    ports:
+      - "3000:3000"
+    depends_on:
+      users-service:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
 
 volumes:
   postgres_data:
