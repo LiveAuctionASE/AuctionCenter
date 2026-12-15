@@ -3,6 +3,7 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: './tests',
   testMatch: '**/*.spec.ts',
+  testIgnore: '**/demo.spec.ts',
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : undefined,
@@ -16,6 +17,7 @@ export default defineConfig({
   webServer: {
     command:
       'npm run dev -- --host 127.0.0.1 --port 5173 --strictPort --bypass-lock',
+    env: { VITE_USE_SAMPLE_AUCTIONS: 'true', VITE_USE_MOCK_API: 'false' },
     url: 'http://127.0.0.1:5173',
     reuseExistingServer: false,
   },

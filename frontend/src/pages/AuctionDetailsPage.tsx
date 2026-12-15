@@ -1,3 +1,4 @@
+import { AuctionAccessPanel } from '../components/organisms/AuctionAccessPanel';
 import { Link, useParams } from 'react-router';
 import { PageHeading } from '../components/atoms/PageHeading';
 import { Alert } from '../components/molecules/Alert';
@@ -66,6 +67,7 @@ export function AuctionDetailsPage() {
         </dd>
       </dl>
 
+      <AuctionAccessPanel auctionId={auctionId} />
       <Section title={`Lots (${lots.length})`}>
         {lots.length === 0 ? (
           <EmptyState title="No lots yet">

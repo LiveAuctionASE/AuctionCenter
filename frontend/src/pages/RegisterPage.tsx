@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { safeReturnTo } from '../utils/access';
 import { Button } from '../components/atoms/Button';
 import { PageHeading } from '../components/atoms/PageHeading';
 import { Alert } from '../components/molecules/Alert';
@@ -22,8 +23,9 @@ type RegisterErrors = {
 };
 
 export function RegisterPage() {
-  const { register } = useAuth();
+  const { register, status } = useAuth();
   const navigate = useNavigate();
+  const [search] = useSearchParams();
   const [errors, setErrors] = useState<RegisterErrors>({});
   const [formError, setFormError] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -55,7 +57,7 @@ export function RegisterPage() {
     setIsSubmitting(true);
     try {
       await register({ name, email, password });
-      navigate('/', { replace: true });
+      navigate(safeReturnTo(search.get('returnTo')), { replace: true });
     } catch (error) {
       setFormError(
         error instanceof AuthError && error.code === 'email-taken'
@@ -113,14 +115,21 @@ export function RegisterPage() {
           required
         />
         <div className="button-row">
-          <Button type="submit" isLoading={isSubmitting}>
+          <Button
+            type="submit"
+            isLoading={isSubmitting}
+            disabled={status === 'loading'}
+          >
             {isSubmitting ? 'Creating account…' : 'Create account'}
           </Button>
         </div>
       </form>
       <div className="form-links">
         <p>
-          Already have an account? <Link to="/login">Log in</Link>
+          Already have an account?{' '}
+          <Link to={`/login${search.toString() ? `?${search}` : ''}`}>
+            Log in
+          </Link>
         </p>
       </div>
     </div>

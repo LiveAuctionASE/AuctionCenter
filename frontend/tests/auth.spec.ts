@@ -1,12 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
 // There is no backend yet, so these tests answer the API requests in the
 // browser. The answers follow the statuses proposed in authService.ts.
-const corsHeaders = {
-  'access-control-allow-origin': '*',
-  'access-control-allow-headers': '*',
-  'access-control-allow-methods': 'POST, OPTIONS',
-};
+import { corsHeaders } from './fixtures';
 
 type RequestBody = Record<string, string>;
 type Reply = { status: number; json?: unknown };
@@ -54,7 +50,16 @@ test('a wrong password is rejected and the right one signs in', async ({
 }) => {
   const received = await fakeBackend(page, '/auth/login', ({ password }) =>
     password === 'correct-password'
-      ? { status: 200, json: { id: 'u1', name: 'Alex', roles: ['bidder'] } }
+      ? {
+          status: 200,
+          json: {
+            id: 'u1',
+            name: 'Alex',
+            email: 'alex@example.com',
+            status: 'active',
+            roles: ['bidder'],
+          },
+        }
       : { status: 401 },
   );
   await page.goto('/login');
@@ -103,7 +108,16 @@ test('register checks the fields and signs the new user in', async ({
     ({ name, email }) =>
       email === 'taken@example.com'
         ? { status: 409 }
-        : { status: 201, json: { id: 'u2', name, roles: ['bidder'] } },
+        : {
+            status: 201,
+            json: {
+              id: 'u2',
+              name,
+              email,
+              status: 'active',
+              roles: ['bidder'],
+            },
+          },
   );
   await page.goto('/login');
   await page.getByRole('main').getByRole('link', { name: 'Register' }).click();

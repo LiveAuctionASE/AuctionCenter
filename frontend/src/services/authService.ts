@@ -5,7 +5,7 @@ import type {
   ResetPasswordDetails,
   User,
 } from '../types/auth';
-import { apiClient } from './apiClient';
+import { apiClient, clearCsrfToken } from './apiClient';
 
 export type AuthErrorCode =
   'invalid-credentials' | 'email-taken' | 'invalid-token';
@@ -23,7 +23,7 @@ export class AuthError extends Error {
 }
 
 // Turns the response status the backend uses for a known problem into an
-// AuthError. The statuses are proposals; agree on them with the backend team.
+// AuthError. The statuses follow docs/auth-backend-handoff.md.
 function toAuthError(error: unknown, status: number, code: AuthErrorCode) {
   if (isAxiosError(error) && error.response?.status === status) {
     return new AuthError(code);
@@ -61,4 +61,26 @@ export async function resetPassword(
   } catch (error) {
     throw toAuthError(error, 400, 'invalid-token');
   }
+}
+
+export async function logout(): Promise<void> {
+  try {
+    await apiClient.post('/auth/logout');
+  } catch (error) {
+    if (!isAxiosError(error) || error.response?.status !== 401) throw error;
+  }
+  clearCsrfToken();
+}
+export async function updateAccount(details: {
+  name: string;
+  email: string;
+  currentPassword: string;
+}): Promise<User> {
+  return (await apiClient.patch<User>('/account', details)).data;
+}
+export async function changePassword(details: {
+  currentPassword: string;
+  password: string;
+}): Promise<void> {
+  await apiClient.post('/account/change-password', details);
 }

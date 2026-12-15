@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // Sample data times are UTC; check them as shown in Vienna.
 test.use({ timezoneId: 'Europe/Vienna' });
@@ -31,7 +31,9 @@ test('selecting an auction shows its lots and their information', async ({
 test('each auction shows only its own lots', async ({ page }) => {
   await page.goto('/auctions');
   await page.getByRole('link', { name: 'Watches and jewellery' }).click();
-  await expect(page.getByRole('heading', { level: 3 })).toHaveText([
+  await expect(
+    page.getByRole('article').getByRole('heading', { level: 3 }),
+  ).toHaveText([
     'Steel diving watch, 1971',
     'Gold pocket watch',
     'Silver bracelet',

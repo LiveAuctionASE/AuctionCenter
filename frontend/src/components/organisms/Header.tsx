@@ -45,7 +45,7 @@ export function Header() {
         onNavigate={closeMenu}
         onLogout={() => {
           closeMenu();
-          logout();
+          return logout();
         }}
       />
     </header>

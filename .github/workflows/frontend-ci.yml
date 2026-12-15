@@ -45,6 +45,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Browser acceptance tests (mocked API)
         run: npm run test:e2e
+      - name: Browser demo tests (no backend)
+        run: npm run test:demo
       - name: Save quality and test reports
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@v7

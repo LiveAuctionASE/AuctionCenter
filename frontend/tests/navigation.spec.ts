@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test('users can navigate, refresh, and use browser history', async ({
   page,

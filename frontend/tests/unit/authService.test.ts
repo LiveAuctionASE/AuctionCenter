@@ -1,19 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiClient } from '../../src/services/apiClient';
+import { apiClient, clearCsrfToken } from '../../src/services/apiClient';
 import {
   login,
+  logout,
+  changePassword,
+  updateAccount,
   register,
   requestPasswordReset,
   resetPassword,
 } from '../../src/services/authService';
 
 vi.mock('../../src/services/apiClient', () => ({
-  apiClient: { post: vi.fn() },
+  apiClient: { post: vi.fn(), patch: vi.fn() },
+  clearCsrfToken: vi.fn(),
 }));
 const post = vi.mocked(apiClient.post);
 
 beforeEach(() => {
   post.mockReset();
+  vi.mocked(apiClient.patch).mockReset();
+  vi.mocked(clearCsrfToken).mockClear();
 });
 
 describe('authentication API contract', () => {
@@ -92,5 +98,46 @@ describe('authentication API contract', () => {
     post.mockResolvedValue({ status: 204 });
     await expect(resetPassword(details)).resolves.toBeUndefined();
     expect(post).toHaveBeenCalledWith('/auth/reset-password', details);
+  });
+});
+
+describe('server logout and account access', () => {
+  it('clears CSRF after successful logout or an already-ended session', async () => {
+    post.mockResolvedValueOnce({ status: 204 });
+    await logout();
+    expect(clearCsrfToken).toHaveBeenCalledTimes(1);
+    post.mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 401 },
+    });
+    await expect(logout()).resolves.toBeUndefined();
+    expect(clearCsrfToken).toHaveBeenCalledTimes(2);
+  });
+  it('preserves local session state when server logout fails', async () => {
+    const error = new Error('Offline');
+    post.mockRejectedValue(error);
+    await expect(logout()).rejects.toBe(error);
+    expect(clearCsrfToken).not.toHaveBeenCalled();
+  });
+  it('returns server-confirmed profile data and submits current-password proof', async () => {
+    const user = {
+      id: 'u1',
+      name: 'Updated',
+      email: 'new@example.com',
+      status: 'active',
+      roles: ['bidder'],
+    };
+    const details = {
+      name: user.name,
+      email: user.email,
+      currentPassword: 'old-password',
+    };
+    vi.mocked(apiClient.patch).mockResolvedValue({ data: user });
+    await expect(updateAccount(details)).resolves.toEqual(user);
+    expect(apiClient.patch).toHaveBeenCalledWith('/account', details);
+    post.mockRejectedValue({ isAxiosError: true, response: { status: 403 } });
+    await expect(
+      changePassword({ currentPassword: 'wrong', password: 'new-password' }),
+    ).rejects.toMatchObject({ response: { status: 403 } });
   });
 });
