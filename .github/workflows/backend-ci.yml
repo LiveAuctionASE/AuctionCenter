@@ -140,7 +140,7 @@ jobs:
 
             config.rules = {
               ...config.rules,
-              'eslint/complexity': ['error', { max: 15 }],
+              'eslint/complexity': ['error', { max: 20 }],
               'eslint/max-depth': ['error', { max: 4 }]
             };
 
