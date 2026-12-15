@@ -15,14 +15,24 @@ export class RolesGuard implements CanActivate {
     ]);
     if (!required || required.length === 0) return true;
 
-    const request = context.switchToHttp().getRequest<{ principal?: RequestPrincipal }>();
+    const request = context
+      .switchToHttp()
+      .getRequest<{ principal?: RequestPrincipal }>();
     const user = request.principal?.user;
     if (!user) {
-      throw new ApiException(401, 'UNAUTHENTICATED', 'Authentication is required');
+      throw new ApiException(
+        401,
+        'UNAUTHENTICATED',
+        'Authentication is required',
+      );
     }
     const allowed = required.some((role) => user.roles.includes(role));
     if (!allowed) {
-      throw new ApiException(403, 'FORBIDDEN', 'You do not have permission to perform this action');
+      throw new ApiException(
+        403,
+        'FORBIDDEN',
+        'You do not have permission to perform this action',
+      );
     }
     return true;
   }

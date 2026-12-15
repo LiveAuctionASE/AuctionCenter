@@ -10,7 +10,9 @@ export function parseDurationMs(value: string, fallback: string): number {
   const source = value.trim() || fallback;
   const match = /^(\d+)(ms|s|m|h|d)$/.exec(source);
   if (!match) {
-    throw new Error(`Invalid duration "${source}". Use a value such as 15m or 7d.`);
+    throw new Error(
+      `Invalid duration "${source}". Use a value such as 15m or 7d.`,
+    );
   }
   return Number(match[1]) * UNITS[match[2]];
 }

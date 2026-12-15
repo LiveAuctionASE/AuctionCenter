@@ -1,4 +1,9 @@
-import { Module, RequestMethod, type NestModule, type MiddlewareConsumer } from '@nestjs/common';
+import {
+  Module,
+  RequestMethod,
+  type NestModule,
+  type MiddlewareConsumer,
+} from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ApiExceptionFilter } from '../common/api-exception.filter';
 import { UsersModule } from '../users/users.module';

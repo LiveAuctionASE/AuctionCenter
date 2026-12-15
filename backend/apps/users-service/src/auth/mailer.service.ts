@@ -59,7 +59,9 @@ export class MailerService {
 
   async sendPasswordReset(to: string, rawToken: string): Promise<void> {
     if (!this.transport || !this.config.smtp) {
-      this.logger.warn('Password reset email skipped because SMTP is not configured');
+      this.logger.warn(
+        'Password reset email skipped because SMTP is not configured',
+      );
       return;
     }
     const message = buildPasswordResetMessage(

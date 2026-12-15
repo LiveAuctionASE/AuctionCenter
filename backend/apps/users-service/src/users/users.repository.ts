@@ -62,7 +62,11 @@ export class UsersRepository {
       );
     } catch (error) {
       if (isUniqueViolation(error)) {
-        throw new ApiException(409, 'EMAIL_TAKEN', 'An account with this email already exists');
+        throw new ApiException(
+          409,
+          'EMAIL_TAKEN',
+          'An account with this email already exists',
+        );
       }
       throw error;
     }
@@ -97,13 +101,24 @@ export class UsersRepository {
     return { ...toUser(row), passwordHash: row.password_hash };
   }
 
-  async findByEmail(email: string, client?: Queryable): Promise<(AuthUser & { passwordHash: string }) | null> {
-    const row = await this.findRow('u.email = $1', [normalizeEmail(email)], client);
+  async findByEmail(
+    email: string,
+    client?: Queryable,
+  ): Promise<(AuthUser & { passwordHash: string }) | null> {
+    const row = await this.findRow(
+      'u.email = $1',
+      [normalizeEmail(email)],
+      client,
+    );
     if (!row) return null;
     return { ...toUser(row), passwordHash: row.password_hash };
   }
 
-  async updatePassword(userId: string, passwordHash: string, client: Queryable): Promise<void> {
+  async updatePassword(
+    userId: string,
+    passwordHash: string,
+    client: Queryable,
+  ): Promise<void> {
     await client.query(
       'UPDATE users SET password_hash = $2, updated_at = now() WHERE id = $1',
       [userId, passwordHash],
@@ -123,7 +138,11 @@ export class UsersRepository {
       );
     } catch (error) {
       if (isUniqueViolation(error)) {
-        throw new ApiException(409, 'EMAIL_TAKEN', 'An account with this email already exists');
+        throw new ApiException(
+          409,
+          'EMAIL_TAKEN',
+          'An account with this email already exists',
+        );
       }
       throw error;
     }
@@ -134,7 +153,11 @@ export class UsersRepository {
     return updated;
   }
 
-  async list(search: string | undefined, page: number, limit: number): Promise<AuthUser[]> {
+  async list(
+    search: string | undefined,
+    page: number,
+    limit: number,
+  ): Promise<AuthUser[]> {
     const offset = (page - 1) * limit;
     const term = search?.trim();
     const result = term
@@ -171,7 +194,10 @@ export class UsersRepository {
    * Locks active administrators in a stable order, then updates roles and status.
    * The caller decides whether the update would remove the last administrator.
    */
-  async lockForAdminUpdate(userId: string, client: PoolClient): Promise<{
+  async lockForAdminUpdate(
+    userId: string,
+    client: PoolClient,
+  ): Promise<{
     user: AuthUser;
     otherActiveAdminCount: number;
   } | null> {
@@ -183,7 +209,9 @@ export class UsersRepository {
        ORDER BY u.id
        FOR UPDATE OF u`,
     );
-    await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [userId]);
+    await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [
+      userId,
+    ]);
     const row = await this.findRow('u.id = $1', [userId], client);
     if (!row) return null;
     const admins = await client.query<{ id: string }>(
@@ -192,7 +220,9 @@ export class UsersRepository {
        INNER JOIN user_roles r ON r.user_id = u.id AND r.role = 'admin'
        WHERE u.status = 'active'`,
     );
-    const otherActiveAdminCount = admins.rows.filter((admin) => admin.id !== userId).length;
+    const otherActiveAdminCount = admins.rows.filter(
+      (admin) => admin.id !== userId,
+    ).length;
     return { user: toUser(row), otherActiveAdminCount };
   }
 
@@ -208,10 +238,10 @@ export class UsersRepository {
     );
     await client.query('DELETE FROM user_roles WHERE user_id = $1', [userId]);
     for (const role of roles) {
-      await client.query('INSERT INTO user_roles (user_id, role) VALUES ($1, $2)', [
-        userId,
-        role,
-      ]);
+      await client.query(
+        'INSERT INTO user_roles (user_id, role) VALUES ($1, $2)',
+        [userId, role],
+      );
     }
     const updated = await this.findById(userId, client);
     if (!updated) {

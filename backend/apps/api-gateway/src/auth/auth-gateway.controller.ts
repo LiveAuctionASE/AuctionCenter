@@ -29,7 +29,9 @@ export class AuthGatewayController {
 
   @Get('session')
   @SessionDocs()
-  @ApiOperation({ summary: 'Current user from Authorization Bearer, or user null' })
+  @ApiOperation({
+    summary: 'Current user from Authorization Bearer, or user null',
+  })
   session(@Req() request: Request, @Res() response: Response) {
     return this.proxy.forward(request, response, '/auth/session');
   }
@@ -57,7 +59,9 @@ export class AuthGatewayController {
   @LogoutDocs()
   @ApiOperation({ summary: 'Log out the current session' })
   logout(@Req() request: Request, @Res() response: Response) {
-    return this.proxy.forward(request, response, '/auth/logout', { authenticate: true });
+    return this.proxy.forward(request, response, '/auth/logout', {
+      authenticate: true,
+    });
   }
 
   @Post('logout-all')
@@ -65,7 +69,9 @@ export class AuthGatewayController {
   @LogoutDocs()
   @ApiOperation({ summary: 'Log out every device' })
   logoutAll(@Req() request: Request, @Res() response: Response) {
-    return this.proxy.forward(request, response, '/auth/logout-all', { authenticate: true });
+    return this.proxy.forward(request, response, '/auth/logout-all', {
+      authenticate: true,
+    });
   }
 
   @Post('forgot-password')
@@ -87,7 +93,9 @@ export class AuthGatewayController {
   @SessionListDocs()
   @ApiOperation({ summary: 'List sessions for the authenticated user' })
   listSessions(@Req() request: Request, @Res() response: Response) {
-    return this.proxy.forward(request, response, '/auth/sessions', { authenticate: true });
+    return this.proxy.forward(request, response, '/auth/sessions', {
+      authenticate: true,
+    });
   }
 
   @Delete('sessions/:sessionId')
@@ -96,9 +104,14 @@ export class AuthGatewayController {
   @ApiOperation({ summary: 'Revoke one session' })
   revokeSession(@Req() request: Request, @Res() response: Response) {
     const sessionId = pathParam(request.params.sessionId);
-    return this.proxy.forward(request, response, `/auth/sessions/${sessionId}`, {
-      authenticate: true,
-    });
+    return this.proxy.forward(
+      request,
+      response,
+      `/auth/sessions/${sessionId}`,
+      {
+        authenticate: true,
+      },
+    );
   }
 }
 
@@ -112,7 +125,9 @@ export class AccountGatewayController {
   @ProfileDocs()
   @ApiOperation({ summary: 'Update the current account' })
   update(@Req() request: Request, @Res() response: Response) {
-    return this.proxy.forward(request, response, '/account', { authenticate: true });
+    return this.proxy.forward(request, response, '/account', {
+      authenticate: true,
+    });
   }
 
   @Post('change-password')
@@ -135,15 +150,22 @@ export class AdminGatewayController {
   @AccountListDocs()
   @ApiOperation({ summary: 'List accounts' })
   list(@Req() request: Request, @Res() response: Response) {
-    return this.proxy.forward(request, response, '/admin/accounts', { authenticate: true });
+    return this.proxy.forward(request, response, '/admin/accounts', {
+      authenticate: true,
+    });
   }
 
   @Patch(':userId')
   @AccountUpdateDocs()
   @ApiOperation({ summary: 'Update an account' })
   update(@Req() request: Request, @Res() response: Response) {
-    return this.proxy.forward(request, response, `/admin/accounts/${pathParam(request.params.userId)}`, {
-      authenticate: true,
-    });
+    return this.proxy.forward(
+      request,
+      response,
+      `/admin/accounts/${pathParam(request.params.userId)}`,
+      {
+        authenticate: true,
+      },
+    );
   }
 }

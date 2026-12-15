@@ -24,7 +24,8 @@ export class ApiExceptionFilter implements ExceptionFilter {
       const raw =
         typeof body === 'string'
           ? body
-          : ((body as { message?: string | string[] }).message ?? exception.message);
+          : ((body as { message?: string | string[] }).message ??
+            exception.message);
       response.status(status).json({
         statusCode: status,
         code: 'HTTP_ERROR',

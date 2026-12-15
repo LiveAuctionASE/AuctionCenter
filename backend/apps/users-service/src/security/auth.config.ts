@@ -53,8 +53,11 @@ export class AuthConfig {
       config.get<string>('GUEST_SESSION_TTL') ?? '2h',
       '2h',
     );
-    this.cookieSecure = (config.get<string>('COOKIE_SECURE') ?? 'false') === 'true';
-    const sameSite = (config.get<string>('COOKIE_SAMESITE') ?? 'lax').toLowerCase();
+    this.cookieSecure =
+      (config.get<string>('COOKIE_SECURE') ?? 'false') === 'true';
+    const sameSite = (
+      config.get<string>('COOKIE_SAMESITE') ?? 'lax'
+    ).toLowerCase();
     if (sameSite !== 'lax' && sameSite !== 'strict' && sameSite !== 'none') {
       throw new Error('COOKIE_SAMESITE must be lax, strict, or none');
     }
@@ -68,17 +71,26 @@ export class AuthConfig {
     this.webOrigins = [...new Set([this.webAppOrigin, ...configuredOrigins])];
     this.internalToken = required(config, 'INTERNAL_SERVICE_TOKEN', 32);
     this.smtp = readSmtp(config);
-    this.loginRateLimit = positiveInt(config.get<string>('LOGIN_RATE_LIMIT'), 10);
+    this.loginRateLimit = positiveInt(
+      config.get<string>('LOGIN_RATE_LIMIT'),
+      10,
+    );
     this.loginRateWindowMs = parseDurationMs(
       config.get<string>('LOGIN_RATE_WINDOW') ?? '1m',
       '1m',
     );
-    this.forgotRateLimit = positiveInt(config.get<string>('FORGOT_RATE_LIMIT'), 5);
+    this.forgotRateLimit = positiveInt(
+      config.get<string>('FORGOT_RATE_LIMIT'),
+      5,
+    );
     this.forgotRateWindowMs = parseDurationMs(
       config.get<string>('FORGOT_RATE_WINDOW') ?? '1m',
       '1m',
     );
-    this.resetRateLimit = positiveInt(config.get<string>('RESET_RATE_LIMIT'), 10);
+    this.resetRateLimit = positiveInt(
+      config.get<string>('RESET_RATE_LIMIT'),
+      10,
+    );
     this.resetRateWindowMs = parseDurationMs(
       config.get<string>('RESET_RATE_WINDOW') ?? '1m',
       '1m',
@@ -90,10 +102,16 @@ export class AuthConfig {
   }
 }
 
-function required(config: ConfigService, key: string, minLength: number): string {
+function required(
+  config: ConfigService,
+  key: string,
+  minLength: number,
+): string {
   const value = config.get<string>(key)?.trim() ?? '';
   if (value.length < minLength || value === 'change_me') {
-    throw new Error(`${key} must be set to a random value of at least ${minLength} characters`);
+    throw new Error(
+      `${key} must be set to a random value of at least ${minLength} characters`,
+    );
   }
   return value;
 }
@@ -115,7 +133,8 @@ function readSmtp(config: ConfigService): SmtpConfig | null {
     port,
     user: config.get<string>('SMTP_USER')?.trim() ?? '',
     password: config.get<string>('SMTP_PASSWORD') ?? '',
-    from: config.get<string>('SMTP_FROM')?.trim() || 'LiveBid <no-reply@localhost>',
+    from:
+      config.get<string>('SMTP_FROM')?.trim() || 'LiveBid <no-reply@localhost>',
     secure: port === 465,
   };
 }

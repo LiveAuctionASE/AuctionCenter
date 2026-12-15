@@ -1,4 +1,11 @@
-import { Body, Controller, HttpCode, Patch, Post, UseInterceptors } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  Patch,
+  Post,
+  UseInterceptors,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { NoStoreInterceptor } from '../auth/no-store.interceptor';
 import { CurrentUser } from '../auth/decorators';
@@ -34,6 +41,10 @@ export class AccountController {
     @CurrentUser() user: AuthUser,
     @Body({ schema: changePasswordBodySchema }) body: ChangePasswordBody,
   ) {
-    await this.users.changePassword(user.id, body.currentPassword, body.password);
+    await this.users.changePassword(
+      user.id,
+      body.currentPassword,
+      body.password,
+    );
   }
 }

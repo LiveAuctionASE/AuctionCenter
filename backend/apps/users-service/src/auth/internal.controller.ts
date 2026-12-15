@@ -14,7 +14,9 @@ export class InternalController {
   @Public()
   @SkipCsrf()
   @Post('sessions/validate')
-  validate(@Body({ schema: validateTokenBodySchema }) body: { accessToken: string }) {
+  validate(
+    @Body({ schema: validateTokenBodySchema }) body: { accessToken: string },
+  ) {
     return this.auth.validateAccessToken(body.accessToken);
   }
 }

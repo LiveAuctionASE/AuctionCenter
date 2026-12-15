@@ -35,7 +35,11 @@ async function bootstrap() {
     .setVersion('1.0')
     .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' })
     .build();
-  SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, swagger));
+  SwaggerModule.setup(
+    'api/docs',
+    app,
+    SwaggerModule.createDocument(app, swagger),
+  );
 
   const port = Number(process.env.PORT ?? 3000);
   await app.listen(port, '0.0.0.0');
@@ -43,7 +47,8 @@ async function bootstrap() {
 }
 
 void bootstrap().catch((error: unknown) => {
-  const message = error instanceof Error ? error.message : 'API gateway failed to start';
+  const message =
+    error instanceof Error ? error.message : 'API gateway failed to start';
   Logger.error(message, 'Bootstrap');
   process.exit(1);
 });
