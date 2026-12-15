@@ -45,6 +45,34 @@ it('requires the end time to be after the start time', () => {
     auctionErrors(form({ ...valid, startsAt: 'invalid' })).endsAt,
   ).toBeUndefined();
 });
+it('keeps unchanged saved times exactly, even with seconds or a repeated hour', () => {
+  process.env.TZ = 'Europe/Vienna';
+  // 01:30 UTC on 31 October 2027 is the second 02:30 in Vienna.
+  const saved = {
+    startsAt: '2027-10-31T01:30:30Z',
+    endsAt: '2027-10-31T20:00:00Z',
+  };
+  const data = form({
+    ...valid,
+    startsAt: '2027-10-31T02:30',
+    endsAt: '2027-10-31T21:00',
+  });
+  expect(auctionErrors(data, saved)).toMatchObject({
+    startsAt: undefined,
+    endsAt: undefined,
+  });
+  expect(auctionInput(data, saved)).toMatchObject(saved);
+  // The same wall time typed for a new auction is refused instead of guessed.
+  expect(auctionErrors(data).startsAt).toBe(
+    'This time happens twice on this day because the clocks go back. Choose another time.',
+  );
+  expect(
+    auctionErrors(form({ ...valid, startsAt: '2027-03-28T02:30' })).startsAt,
+  ).toBe(
+    'This time does not exist on this day because the clocks go forward. Choose another time.',
+  );
+  expect(() => auctionInput(data)).toThrow();
+});
 it('names the time zone and builds safe management links', () => {
   expect(localTimeZone()).toBe(
     Intl.DateTimeFormat().resolvedOptions().timeZone,

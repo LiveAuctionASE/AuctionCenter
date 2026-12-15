@@ -118,7 +118,8 @@ test('managers edit a draft with its saved values filled in', async ({
   expect(patch?.body).toEqual({
     title: 'Classic cars',
     description: 'Vehicles',
-    startsAt: '2027-01-15T10:00:00.000Z',
+    // Unchanged, so sent back exactly as saved.
+    startsAt: '2027-01-15T10:00:00Z',
     endsAt: '2027-01-16T11:00:00.000Z',
   });
   await page.reload();
@@ -272,4 +273,116 @@ test('guests and users without the manager role cannot open the auction forms', 
   expect(
     requests.filter((entry) => entry.path.startsWith('/management')),
   ).toHaveLength(0);
+});
+
+test('times around daylight-saving changes are never silently shifted', async ({
+  page,
+}) => {
+  // 01:30 UTC on 31 October 2027 is the second 02:30 in Vienna; it also has seconds.
+  const saved = {
+    ...managedAuction,
+    startsAt: '2027-10-31T01:30:30Z',
+    endsAt: '2027-10-31T20:00:00Z',
+  };
+  const requests = await mockApi(page, draftsApi([saved]));
+  await page.goto('/management/auctions/a1/edit');
+  await page.getByLabel('Title', { exact: true }).fill('Night sale');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(
+    page.getByText('Auction details saved.', { exact: true }),
+  ).toBeVisible();
+  // Changing only the title sends the saved times back unchanged.
+  expect(requests.find((entry) => entry.method === 'PATCH')?.body).toEqual({
+    title: 'Night sale',
+    description: 'Vehicles',
+    startsAt: '2027-10-31T01:30:30Z',
+    endsAt: '2027-10-31T20:00:00Z',
+  });
+
+  await page.goto('/management/auctions/new');
+  await fillAuction(page, {
+    startsAt: '2027-03-28T02:30',
+    endsAt: '2027-10-31T02:30',
+  });
+  await page.getByRole('button', { name: 'Create draft auction' }).click();
+  await expect(
+    page.getByText(
+      'This time does not exist on this day because the clocks go forward. Choose another time.',
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      'This time happens twice on this day because the clocks go back. Choose another time.',
+    ),
+  ).toBeVisible();
+  await expect(page.getByLabel('Starts at (your local time)')).toBeFocused();
+  expect(requests.filter((entry) => entry.method === 'POST')).toHaveLength(0);
+});
+
+test('entries survive a session that ends during a save, so the manager can log in and retry', async ({
+  page,
+}) => {
+  const manager = makeUser(['auction-manager']);
+  let signedIn = true;
+  let posts = 0;
+  const drafts = draftsApi();
+  const requests = await mockApi(page, (request) => {
+    if (request.path === '/auth/session')
+      return sessionReply(signedIn ? manager : null);
+    if (request.path === '/auth/login') {
+      signedIn = true;
+      // Readable both as the user and as { accessToken, user }.
+      return { json: { ...manager, accessToken: 'new-token', user: manager } };
+    }
+    if (request.path === '/management/auctions' && request.method === 'POST')
+      if (++posts === 1) {
+        signedIn = false;
+        return { status: 401, json: { code: 'SESSION_ENDED' } };
+      }
+    return drafts(request);
+  });
+  await page.goto('/management/auctions/new');
+  await fillAuction(page, {
+    startsAt: '2027-03-01T10:00',
+    endsAt: '2027-03-01T18:30',
+  });
+  await page.getByRole('button', { name: 'Create draft auction' }).click();
+
+  await expect(page).toHaveURL(
+    /\/login\?returnTo=%2Fmanagement%2Fauctions%2Fnew$/,
+  );
+  await page.getByLabel('Email', { exact: true }).fill('alex@example.com');
+  await page.getByLabel('Password', { exact: true }).fill('Example123!');
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+
+  await expect(page).toHaveURL(/\/management\/auctions\/new$/);
+  await expect(
+    page.getByText('Your entries were kept', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue(
+    'Spring art sale',
+  );
+  await expect(page.getByLabel('Description')).toHaveValue(
+    'Paintings and prints.',
+  );
+  await expect(page.getByLabel('Starts at (your local time)')).toHaveValue(
+    '2027-03-01T10:00',
+  );
+  await expect(page.getByLabel('Ends at (your local time)')).toHaveValue(
+    '2027-03-01T18:30',
+  );
+  await page.getByRole('button', { name: 'Create draft auction' }).click();
+  await expect(
+    page.getByText('Draft auction created.', { exact: true }),
+  ).toBeVisible();
+  const created = requests.filter(
+    (entry) => entry.method === 'POST' && entry.path === '/management/auctions',
+  );
+  expect(created).toHaveLength(2);
+  expect(created[1].body).toEqual(created[0].body);
+
+  // After a successful save the kept entries are gone.
+  await page.goto('/management/auctions/new');
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('');
+  await expect(page.getByText('Your entries were kept')).toHaveCount(0);
 });

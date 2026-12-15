@@ -1,8 +1,34 @@
+import type { Auction } from '../types/auction';
 import type { AuctionInput } from '../types/access';
 import { textValue } from './form';
-// datetime-local values have no offset, so they are read as the user's local time.
-function localTime(data: FormData, name: string) {
-  return Date.parse(textValue(data, name));
+import { localDateTime } from './lotForm';
+import { readLocalTime } from './localTime';
+type Saved = Pick<Auction, 'startsAt' | 'endsAt'>;
+type Resolved = { time: number; iso: string } | { error: string };
+const timeProblems = {
+  skipped:
+    'This time does not exist on this day because the clocks go forward. Choose another time.',
+  repeated:
+    'This time happens twice on this day because the clocks go back. Choose another time.',
+};
+function resolveTime(
+  data: FormData,
+  name: 'startsAt' | 'endsAt',
+  saved?: string,
+): Resolved {
+  const wall = textValue(data, name);
+  // An unchanged field keeps its saved value exactly, including seconds and
+  // which of two repeated hours it was.
+  if (saved && wall === localDateTime(saved))
+    return { time: Date.parse(saved), iso: saved };
+  const result = readLocalTime(wall);
+  if ('time' in result)
+    return { time: result.time, iso: new Date(result.time).toISOString() };
+  if (result.problem === 'invalid')
+    return {
+      error: `Enter a valid ${name === 'startsAt' ? 'start' : 'end'} time.`,
+    };
+  return { error: timeProblems[result.problem] };
 }
 export function localTimeZone() {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -10,29 +36,32 @@ export function localTimeZone() {
 export function auctionManagementPath(id: string) {
   return `/management/auctions/${encodeURIComponent(id)}`;
 }
-export function auctionInput(data: FormData): AuctionInput {
+// Call only after auctionErrors found no problems.
+export function auctionInput(data: FormData, saved?: Saved): AuctionInput {
+  const startsAt = resolveTime(data, 'startsAt', saved?.startsAt);
+  const endsAt = resolveTime(data, 'endsAt', saved?.endsAt);
+  if ('error' in startsAt || 'error' in endsAt)
+    throw new Error('Auction times must be valid before saving.');
   return {
     title: textValue(data, 'title'),
     description: textValue(data, 'description'),
-    startsAt: new Date(localTime(data, 'startsAt')).toISOString(),
-    endsAt: new Date(localTime(data, 'endsAt')).toISOString(),
+    startsAt: startsAt.iso,
+    endsAt: endsAt.iso,
   };
 }
-export function auctionErrors(data: FormData) {
-  const startsAt = localTime(data, 'startsAt');
-  const endsAt = localTime(data, 'endsAt');
+export function auctionErrors(data: FormData, saved?: Saved) {
+  const startsAt = resolveTime(data, 'startsAt', saved?.startsAt);
+  const endsAt = resolveTime(data, 'endsAt', saved?.endsAt);
   let endsAtError: string | undefined;
-  if (!Number.isFinite(endsAt)) endsAtError = 'Enter a valid end time.';
-  else if (endsAt <= startsAt)
+  if ('error' in endsAt) endsAtError = endsAt.error;
+  else if ('time' in startsAt && endsAt.time <= startsAt.time)
     endsAtError = 'The end time must be after the start time.';
   return {
     title: textValue(data, 'title') ? undefined : 'Enter a title.',
     description: textValue(data, 'description')
       ? undefined
       : 'Enter a description.',
-    startsAt: Number.isFinite(startsAt)
-      ? undefined
-      : 'Enter a valid start time.',
+    startsAt: 'error' in startsAt ? startsAt.error : undefined,
     endsAt: endsAtError,
   };
 }

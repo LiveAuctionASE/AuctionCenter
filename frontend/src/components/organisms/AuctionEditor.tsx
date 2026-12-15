@@ -1,5 +1,6 @@
 import type { ManagedAuction } from '../../types/access';
 import { saveAuction } from '../../services/accessService';
+import { useFormDraft } from '../../hooks/useFormDraft';
 import {
   auctionErrors,
   auctionInput,
@@ -8,6 +9,7 @@ import {
 import { localDateTime } from '../../utils/lotForm';
 import { TextField } from '../molecules/TextField';
 import { TextAreaField } from '../molecules/TextAreaField';
+import { Alert } from '../molecules/Alert';
 import { ActionForm } from './ActionForm';
 export function AuctionEditor({
   auction,
@@ -17,29 +19,50 @@ export function AuctionEditor({
   onSaved: (saved: ManagedAuction) => void;
 }) {
   const timeZone = `Time zone: ${localTimeZone()}`;
+  const { draft, keepIfSessionEnded, clear } = useFormDraft(
+    `auction:${auction?.id ?? 'new'}`,
+  );
   return (
     <ActionForm
       label={auction ? 'Edit auction' : 'Create auction'}
       submitLabel={auction ? 'Save changes' : 'Create draft auction'}
       successMessage="Auction saved"
-      validate={auctionErrors}
-      action={async (data) =>
-        onSaved(await saveAuction(auction?.id, auctionInput(data)))
-      }
+      validate={(data) => auctionErrors(data, auction)}
+      action={async (data) => {
+        try {
+          const saved = await saveAuction(
+            auction?.id,
+            auctionInput(data, auction),
+          );
+          clear();
+          onSaved(saved);
+        } catch (error) {
+          keepIfSessionEnded(error, data);
+          throw error;
+        }
+      }}
     >
       {(errors) => (
         <>
+          {draft && (
+            <Alert tone="success" title="Your entries were kept">
+              <p>
+                Your session ended before they were saved. Check them and save
+                again.
+              </p>
+            </Alert>
+          )}
           <TextField
             name="title"
             label="Title"
-            defaultValue={auction?.title}
+            defaultValue={draft?.title ?? auction?.title}
             error={errors.title}
             required
           />
           <TextAreaField
             name="description"
             label="Description"
-            defaultValue={auction?.description}
+            defaultValue={draft?.description ?? auction?.description}
             error={errors.description}
             required
           />
@@ -48,7 +71,7 @@ export function AuctionEditor({
             label="Starts at (your local time)"
             hint={timeZone}
             type="datetime-local"
-            defaultValue={localDateTime(auction?.startsAt)}
+            defaultValue={draft?.startsAt ?? localDateTime(auction?.startsAt)}
             error={errors.startsAt}
             required
           />
@@ -57,7 +80,7 @@ export function AuctionEditor({
             label="Ends at (your local time)"
             hint={timeZone}
             type="datetime-local"
-            defaultValue={localDateTime(auction?.endsAt)}
+            defaultValue={draft?.endsAt ?? localDateTime(auction?.endsAt)}
             error={errors.endsAt}
             required
           />
