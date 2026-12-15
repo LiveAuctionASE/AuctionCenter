@@ -7,9 +7,11 @@ import { AccountAccessForm } from '../components/organisms/AccountAccessForm';
 import { getAccounts } from '../services/accessService';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useAuth } from '../hooks/useAuth';
+import { useNavigate } from 'react-router';
 export function AdminAccountsPage() {
   const result = useAsyncData('accounts', getAccounts);
   const { user, setUser } = useAuth();
+  const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const accounts = result.data?.filter((account) =>
     `${account.name} ${account.email}`
@@ -41,7 +43,19 @@ export function AdminAccountsPage() {
               <AccountAccessForm
                 account={account}
                 onSaved={(saved) => {
-                  if (saved.id === user?.id) setUser(saved);
+                  if (saved.id === user?.id) {
+                    setUser(saved);
+                    if (!saved.roles.includes('admin')) {
+                      navigate(
+                        saved.roles.includes('auction-manager')
+                          ? '/management'
+                          : saved.roles.includes('cataloguer')
+                            ? '/catalogue'
+                            : '/account',
+                        { replace: true },
+                      );
+                    }
+                  }
                   result.retry();
                 }}
               />

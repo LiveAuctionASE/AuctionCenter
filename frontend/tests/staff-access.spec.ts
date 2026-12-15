@@ -41,6 +41,39 @@ test('administrators manage roles and account status', async ({ page }) => {
   await expect(page.getByText('No matching accounts.')).toBeVisible();
 });
 
+test('removing your own admin role redirects to a page allowed by your remaining roles', async ({
+  page,
+}) => {
+  const account = makeUser(['admin', 'auction-manager']);
+  const requests = await mockApi(page, ({ path, method, body }) => {
+    if (path === '/auth/session') return sessionReply(account);
+    if (path === '/admin/accounts') return { json: [account] };
+    if (path === `/admin/accounts/${account.id}` && method === 'PATCH') {
+      Object.assign(account, body);
+      return { json: account };
+    }
+    if (path === '/management/auctions') return { json: [] };
+  });
+
+  await page.goto('/admin');
+  const access = page.getByRole('form', {
+    name: `Access for ${account.email}`,
+  });
+  await access
+    .getByRole('checkbox', { name: 'Administrator', exact: true })
+    .uncheck();
+  await access.getByRole('button', { name: 'Save access' }).click();
+
+  await expect(page).toHaveURL(/\/management$/);
+  await expect(
+    page.getByRole('heading', { name: 'Manage auctions', exact: true }),
+  ).toBeVisible();
+  expect(requests.find((entry) => entry.method === 'PATCH')?.body).toEqual({
+    roles: ['auction-manager'],
+    status: 'active',
+  });
+});
+
 test('cataloguers create and edit prepared lots', async ({ page }) => {
   let lots: CatalogueLot[] = [];
   const requests = await mockApi(page, ({ path, method, body }) => {
