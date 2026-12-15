@@ -313,13 +313,11 @@ describe('Authentication acceptance', () => {
       .send({ roles: ['bidder'], status: 'disabled' })
       .expect(409);
 
-    const duplicate = await http()
-      .post('/api/auth/register')
-      .send({
-        name: 'User A',
-        email: created.email.toUpperCase(),
-        password: 'RecoveredPassword123!',
-      });
+    const duplicate = await http().post('/api/auth/register').send({
+      name: 'User A',
+      email: created.email.toUpperCase(),
+      password: 'RecoveredPassword123!',
+    });
     expect(duplicate.status).toBe(409);
     await http()
       .post('/api/auth/register')
