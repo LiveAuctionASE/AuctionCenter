@@ -29,7 +29,8 @@ async function bootstrap() {
 }
 
 void bootstrap().catch((error: unknown) => {
-  const message = error instanceof Error ? error.message : 'Users service failed to start';
+  const message =
+    error instanceof Error ? error.message : 'Users service failed to start';
   Logger.error(message, 'Bootstrap');
   process.exit(1);
 });

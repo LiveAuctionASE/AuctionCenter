@@ -50,7 +50,8 @@ export class AuthController {
       const result = await this.auth.validateAccessToken(token);
       return { user: result.user };
     } catch (error) {
-      if (error instanceof ApiException && error.getStatus() === 401) return { user: null };
+      if (error instanceof ApiException && error.getStatus() === 401)
+        return { user: null };
       throw error;
     }
   }
@@ -62,7 +63,12 @@ export class AuthController {
     @Body({ schema: registerBodySchema }) body: RegisterBody,
     @Req() request: Request,
   ) {
-    const result = await this.auth.register(body.name, body.email, body.password, requestMeta(request));
+    const result = await this.auth.register(
+      body.name,
+      body.email,
+      body.password,
+      requestMeta(request),
+    );
     return { accessToken: result.accessToken, user: result.user };
   }
 
@@ -105,7 +111,9 @@ export class AuthController {
   @Public()
   @Post('forgot-password')
   @HttpCode(204)
-  @ApiOperation({ summary: 'Send a password reset email when the account exists' })
+  @ApiOperation({
+    summary: 'Send a password reset email when the account exists',
+  })
   async forgotPassword(
     @Body({ schema: forgotPasswordBodySchema }) body: ForgotPasswordBody,
     @Req() request: Request,
@@ -116,12 +124,18 @@ export class AuthController {
   @Public()
   @Post('reset-password')
   @HttpCode(204)
-  @ApiOperation({ summary: 'Consume a reset token, change the password, and revoke sessions' })
+  @ApiOperation({
+    summary: 'Consume a reset token, change the password, and revoke sessions',
+  })
   async resetPassword(
     @Body({ schema: resetPasswordBodySchema }) body: ResetPasswordBody,
     @Req() request: Request,
   ) {
-    await this.auth.resetPassword(body.token, body.password, clientAddress(request));
+    await this.auth.resetPassword(
+      body.token,
+      body.password,
+      clientAddress(request),
+    );
   }
 
   @Get('sessions')
@@ -137,7 +151,9 @@ export class AuthController {
   @Delete('sessions/:sessionId')
   @HttpCode(204)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Revoke one session owned by the user, or any session as an admin' })
+  @ApiOperation({
+    summary: 'Revoke one session owned by the user, or any session as an admin',
+  })
   async revokeSession(
     @Param({ schema: sessionIdParamSchema }) params: { sessionId: string },
     @CurrentUser() user: AuthUser,

@@ -7,10 +7,16 @@ export class RateLimitService {
 
   consume(key: string, limit: number, windowMs: number): void {
     const now = Date.now();
-    const recent = (this.hits.get(key) ?? []).filter((timestamp) => now - timestamp < windowMs);
+    const recent = (this.hits.get(key) ?? []).filter(
+      (timestamp) => now - timestamp < windowMs,
+    );
     if (recent.length >= limit) {
       this.hits.set(key, recent);
-      throw new ApiException(429, 'RATE_LIMITED', 'Too many requests. Try again later.');
+      throw new ApiException(
+        429,
+        'RATE_LIMITED',
+        'Too many requests. Try again later.',
+      );
     }
     recent.push(now);
     this.hits.set(key, recent);
@@ -21,7 +27,9 @@ export class RateLimitService {
 
   private prune(now: number, windowMs: number): void {
     for (const [key, timestamps] of this.hits) {
-      const recent = timestamps.filter((timestamp) => now - timestamp < windowMs);
+      const recent = timestamps.filter(
+        (timestamp) => now - timestamp < windowMs,
+      );
       if (recent.length === 0) this.hits.delete(key);
       else this.hits.set(key, recent);
     }

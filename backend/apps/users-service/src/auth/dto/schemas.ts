@@ -10,18 +10,29 @@ const newPasswordSchema = z.string().superRefine((password, context) => {
 });
 
 export const registerBodySchema = z.object({
-  name: z.string().trim().min(1, 'Enter your name.').max(120, 'Name is too long.'),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Enter your name.')
+    .max(120, 'Name is too long.'),
   email: z.string().trim().email('Enter a valid email address.').max(320),
   password: newPasswordSchema,
 });
 
 export const loginBodySchema = z.object({
   email: z.string().trim().email('Enter a valid email address.').max(320),
-  password: z.string().min(1, 'Enter your password.').max(128, 'Password is too long.'),
+  password: z
+    .string()
+    .min(1, 'Enter your password.')
+    .max(128, 'Password is too long.'),
 });
 
 export const profileBodySchema = z.object({
-  name: z.string().trim().min(1, 'Enter your name.').max(120, 'Name is too long.'),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Enter your name.')
+    .max(120, 'Name is too long.'),
   email: z.string().trim().email('Enter a valid email address.').max(320),
   currentPassword: z.string().min(1, 'Enter your current password.').max(128),
 });
@@ -36,7 +47,10 @@ export const forgotPasswordBodySchema = z.object({
 });
 
 export const resetPasswordBodySchema = z.object({
-  token: z.string().min(20, 'Recovery token is invalid or has expired.').max(512),
+  token: z
+    .string()
+    .min(20, 'Recovery token is invalid or has expired.')
+    .max(512),
   password: newPasswordSchema,
 });
 

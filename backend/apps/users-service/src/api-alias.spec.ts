@@ -6,7 +6,9 @@ describe('unversionedApiAlias', () => {
   });
 
   it('leaves an already versioned path unchanged', () => {
-    expect(unversionedApiAlias('/api/v1/auth/login?next=1')).toBe('/api/v1/auth/login?next=1');
+    expect(unversionedApiAlias('/api/v1/auth/login?next=1')).toBe(
+      '/api/v1/auth/login?next=1',
+    );
   });
 
   it('leaves health and swagger unchanged', () => {

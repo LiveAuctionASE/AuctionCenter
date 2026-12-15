@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import type { QueryResultRow } from 'pg';
 import { DatabaseService, type Queryable } from '../database/database.service';
-import { isRole, sortRoles, type AccountStatus, type AuthUser, type Role } from '../domain/user';
+import {
+  isRole,
+  sortRoles,
+  type AccountStatus,
+  type AuthUser,
+  type Role,
+} from '../domain/user';
 
 export type SessionRecord = {
   id: string;
@@ -82,7 +88,10 @@ export class SessionsRepository {
     );
   }
 
-  async findForUser(sessionId: string, userId: string): Promise<SessionRecord | null> {
+  async findForUser(
+    sessionId: string,
+    userId: string,
+  ): Promise<SessionRecord | null> {
     const result = await this.database.query<SessionRow>(
       `SELECT
          s.id,
@@ -150,7 +159,11 @@ export class SessionsRepository {
     );
   }
 
-  async revoke(sessionId: string, userId: string, client?: Queryable): Promise<boolean> {
+  async revoke(
+    sessionId: string,
+    userId: string,
+    client?: Queryable,
+  ): Promise<boolean> {
     const runner = client ?? this.database;
     const result = await runner.query(
       `UPDATE user_sessions
@@ -175,7 +188,11 @@ export class SessionsRepository {
     );
   }
 
-  async rotateRefresh(sessionId: string, currentHash: string, nextHash: string): Promise<string | null> {
+  async rotateRefresh(
+    sessionId: string,
+    currentHash: string,
+    nextHash: string,
+  ): Promise<string | null> {
     const result = await this.database.query<{ user_id: string }>(
       `UPDATE user_sessions
        SET refresh_token_hash = $3,
@@ -191,7 +208,10 @@ export class SessionsRepository {
     return result.rows[0]?.user_id ?? null;
   }
 
-  async listActive(userId: string, currentSessionId: string): Promise<SessionSummary[]> {
+  async listActive(
+    userId: string,
+    currentSessionId: string,
+  ): Promise<SessionSummary[]> {
     const result = await this.database.query<{
       id: string;
       device_name: string | null;
@@ -222,7 +242,11 @@ export class SessionsRepository {
     }));
   }
 
-  async insertGuest(id: string, csrfToken: string, ttlMs: number): Promise<void> {
+  async insertGuest(
+    id: string,
+    csrfToken: string,
+    ttlMs: number,
+  ): Promise<void> {
     await this.database.query(
       `INSERT INTO guest_sessions (id, csrf_token, created_at, expires_at)
        VALUES ($1, $2, now(), now() + ($3::double precision * interval '1 millisecond'))`,
@@ -230,7 +254,9 @@ export class SessionsRepository {
     );
   }
 
-  async findActiveGuest(id: string): Promise<{ id: string; csrfToken: string } | null> {
+  async findActiveGuest(
+    id: string,
+  ): Promise<{ id: string; csrfToken: string } | null> {
     const result = await this.database.query<GuestRow>(
       `SELECT id, csrf_token
        FROM guest_sessions

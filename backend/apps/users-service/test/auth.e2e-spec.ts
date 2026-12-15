@@ -49,7 +49,12 @@ describe('Authentication acceptance', () => {
     const call =
       (method: 'get' | 'post' | 'patch' | 'delete') => (url: string) =>
         server[method](url).set('x-internal-service-token', INTERNAL);
-    return { get: call('get'), post: call('post'), patch: call('patch'), delete: call('delete') };
+    return {
+      get: call('get'),
+      post: call('post'),
+      patch: call('patch'),
+      delete: call('delete'),
+    };
   }
 
   function auth(token: string) {
@@ -71,13 +76,24 @@ describe('Authentication acceptance', () => {
   }
 
   async function login(email: string, password: string) {
-    const response = await http().post('/api/auth/login').send({ email, password }).expect(200);
-    return { token: response.body.accessToken as string, user: response.body.user };
+    const response = await http()
+      .post('/api/auth/login')
+      .send({ email, password })
+      .expect(200);
+    return {
+      token: response.body.accessToken as string,
+      user: response.body.user,
+    };
   }
 
   it('serves health without the internal token', async () => {
-    await request(app.getHttpServer()).get('/api/health').expect(200).expect({ status: 'ok' });
-    const connected = await request(app.getHttpServer()).get('/api/health/database').expect(200);
+    await request(app.getHttpServer())
+      .get('/api/health')
+      .expect(200)
+      .expect({ status: 'ok' });
+    const connected = await request(app.getHttpServer())
+      .get('/api/health/database')
+      .expect(200);
     expect(connected.body.status).toBe('connected');
   });
 
@@ -97,13 +113,20 @@ describe('Authentication acceptance', () => {
     expect(created.token).toEqual(expect.any(String));
     expect(created.token.split('.')).toHaveLength(3);
 
-    const claims = jwt.decode(created.token) as { sub: string; sessionId: string; roles?: unknown };
+    const claims = jwt.decode(created.token) as {
+      sub: string;
+      sessionId: string;
+      roles?: unknown;
+    };
     expect(claims.roles).toBeUndefined();
     const stored = await database.query(
       'SELECT id, user_id, is_active FROM user_sessions WHERE id = $1',
       [claims.sessionId],
     );
-    expect(stored.rows[0]).toMatchObject({ user_id: claims.sub, is_active: true });
+    expect(stored.rows[0]).toMatchObject({
+      user_id: claims.sub,
+      is_active: true,
+    });
 
     const session = await http()
       .get('/api/auth/session')
@@ -117,17 +140,26 @@ describe('Authentication acceptance', () => {
     const second = await login(created.email, created.password);
     const secondClaims = jwt.decode(second.token) as { sessionId: string };
     expect(secondClaims.sessionId).not.toBe(claims.sessionId);
-    const sessions = await http().get('/api/auth/sessions').set(auth(created.token)).expect(200);
+    const sessions = await http()
+      .get('/api/auth/sessions')
+      .set(auth(created.token))
+      .expect(200);
     expect(sessions.body).toHaveLength(2);
 
     await http()
       .delete(`/api/auth/sessions/${claims.sessionId}`)
       .set(auth(second.token))
       .expect(204);
-    await http().get('/api/admin/accounts').set(auth(created.token)).expect(401);
+    await http()
+      .get('/api/admin/accounts')
+      .set(auth(created.token))
+      .expect(401);
     await http().get('/api/auth/sessions').set(auth(second.token)).expect(200);
 
-    await http().post('/api/auth/logout-all').set(auth(second.token)).expect(204);
+    await http()
+      .post('/api/auth/logout-all')
+      .set(auth(second.token))
+      .expect(204);
     await http().get('/api/auth/sessions').set(auth(second.token)).expect(401);
 
     const expired = jwt.sign(
@@ -140,18 +172,28 @@ describe('Authentication acceptance', () => {
     await http().get('/api/auth/sessions').set(auth(forged)).expect(401);
 
     const fresh = await login(created.email, created.password);
-    const freshClaims = jwt.decode(fresh.token) as { sub: string; sessionId: string };
+    const freshClaims = jwt.decode(fresh.token) as {
+      sub: string;
+      sessionId: string;
+    };
     const unknownSession = jwt.sign(
       { sub: freshClaims.sub, sessionId: randomUUID(), jti: randomUUID() },
       SECRET,
       { issuer: 'livebid-auth', audience: 'livebid-api' },
     );
-    await http().get('/api/auth/sessions').set(auth(unknownSession)).expect(401);
+    await http()
+      .get('/api/auth/sessions')
+      .set(auth(unknownSession))
+      .expect(401);
 
     const other = await register('Other');
     const otherClaims = jwt.decode(other.token) as { sessionId: string };
     const crossed = jwt.sign(
-      { sub: freshClaims.sub, sessionId: otherClaims.sessionId, jti: randomUUID() },
+      {
+        sub: freshClaims.sub,
+        sessionId: otherClaims.sessionId,
+        jti: randomUUID(),
+      },
       SECRET,
       { issuer: 'livebid-auth', audience: 'livebid-api' },
     );
@@ -165,7 +207,10 @@ describe('Authentication acceptance', () => {
       .send({ roles: ['bidder'], status: 'disabled' })
       .expect(200);
     await http().get('/api/auth/sessions').set(auth(fresh.token)).expect(401);
-    await http().post('/api/auth/login').send({ email: created.email, password: created.password }).expect(401);
+    await http()
+      .post('/api/auth/login')
+      .send({ email: created.email, password: created.password })
+      .expect(401);
 
     await http()
       .patch(`/api/admin/accounts/${freshClaims.sub}`)
@@ -173,25 +218,41 @@ describe('Authentication acceptance', () => {
       .send({ roles: ['bidder', 'cataloguer'], status: 'active' })
       .expect(200);
     const restored = await login(created.email, created.password);
-    const restoredSession = await http().get('/api/auth/session').set(auth(restored.token)).expect(200);
+    const restoredSession = await http()
+      .get('/api/auth/session')
+      .set(auth(restored.token))
+      .expect(200);
     expect(restoredSession.body.user.roles).toEqual(['bidder', 'cataloguer']);
-    await http().get('/api/admin/accounts').set(auth(restored.token)).expect(403);
+    await http()
+      .get('/api/admin/accounts')
+      .set(auth(restored.token))
+      .expect(403);
 
     await http()
       .patch(`/api/admin/accounts/${freshClaims.sub}`)
       .set(auth(adminLogin.token))
       .send({ roles: ['bidder', 'admin'], status: 'active' })
       .expect(200);
-    const promoted = await http().get('/api/auth/session').set(auth(restored.token)).expect(200);
+    const promoted = await http()
+      .get('/api/auth/session')
+      .set(auth(restored.token))
+      .expect(200);
     expect(promoted.body.user.roles).toContain('admin');
-    await http().get('/api/admin/accounts').set(auth(restored.token)).expect(200);
+    await http()
+      .get('/api/admin/accounts')
+      .set(auth(restored.token))
+      .expect(200);
 
     const deviceA = await login(created.email, created.password);
     const deviceB = await login(created.email, created.password);
     await http()
       .patch('/api/account')
       .set(auth(deviceA.token))
-      .send({ name: 'User A', email: created.email, currentPassword: 'not-the-password' })
+      .send({
+        name: 'User A',
+        email: created.email,
+        currentPassword: 'not-the-password',
+      })
       .expect(403);
     await http()
       .post('/api/account/change-password')
@@ -200,18 +261,30 @@ describe('Authentication acceptance', () => {
       .expect(204);
     await http().get('/api/auth/sessions').set(auth(deviceA.token)).expect(401);
     await http().get('/api/auth/sessions').set(auth(deviceB.token)).expect(401);
-    await http().post('/api/auth/login').send({ email: created.email, password: created.password }).expect(401);
+    await http()
+      .post('/api/auth/login')
+      .send({ email: created.email, password: created.password })
+      .expect(401);
 
     const afterChange = await login(created.email, 'NewPassword123!');
     resetTokens.length = 0;
-    await http().post('/api/auth/forgot-password').send({ email: created.email }).expect(204);
-    await http().post('/api/auth/forgot-password').send({ email: 'missing-e2e@example.com' }).expect(204);
+    await http()
+      .post('/api/auth/forgot-password')
+      .send({ email: created.email })
+      .expect(204);
+    await http()
+      .post('/api/auth/forgot-password')
+      .send({ email: 'missing-e2e@example.com' })
+      .expect(204);
     expect(resetTokens).toHaveLength(1);
     await http()
       .post('/api/auth/reset-password')
       .send({ token: resetTokens[0], password: 'RecoveredPassword123!' })
       .expect(204);
-    await http().get('/api/auth/sessions').set(auth(afterChange.token)).expect(401);
+    await http()
+      .get('/api/auth/sessions')
+      .set(auth(afterChange.token))
+      .expect(401);
     await http()
       .post('/api/auth/reset-password')
       .send({ token: resetTokens[0], password: 'RecoveredPassword123!' })
@@ -240,26 +313,42 @@ describe('Authentication acceptance', () => {
       .send({ roles: ['bidder'], status: 'disabled' })
       .expect(409);
 
-    const duplicate = await http()
-      .post('/api/auth/register')
-      .send({ name: 'User A', email: created.email.toUpperCase(), password: 'RecoveredPassword123!' });
+    const duplicate = await http().post('/api/auth/register').send({
+      name: 'User A',
+      email: created.email.toUpperCase(),
+      password: 'RecoveredPassword123!',
+    });
     expect(duplicate.status).toBe(409);
     await http()
       .post('/api/auth/register')
-      .send({ name: 'Short', email: `e2e-${randomUUID()}@example.com`, password: 'short' })
+      .send({
+        name: 'Short',
+        email: `e2e-${randomUUID()}@example.com`,
+        password: 'short',
+      })
       .expect(422);
     await http()
       .post('/api/auth/register')
-      .send({ name: 'Plain', email: `e2e-${randomUUID()}@example.com`, password: 'password123' })
+      .send({
+        name: 'Plain',
+        email: `e2e-${randomUUID()}@example.com`,
+        password: 'password123',
+      })
       .expect(422);
 
     const samples: number[] = [];
     const sessionsService = app.get(SessionsService);
     const live = await login(created.email, 'RecoveredPassword123!');
-    const liveClaims = jwt.decode(live.token) as { sub: string; sessionId: string };
+    const liveClaims = jwt.decode(live.token) as {
+      sub: string;
+      sessionId: string;
+    };
     for (let index = 0; index < 50; index += 1) {
       const started = performance.now();
-      await sessionsService.validateSession(liveClaims.sub, liveClaims.sessionId);
+      await sessionsService.validateSession(
+        liveClaims.sub,
+        liveClaims.sessionId,
+      );
       samples.push(performance.now() - started);
     }
     samples.sort((left, right) => left - right);
@@ -270,7 +359,11 @@ describe('Authentication acceptance', () => {
     await http().get('/api/auth/sessions').set(auth(live.token)).expect(401);
   });
 
-  async function createAdmin(): Promise<{ id: string; email: string; password: string }> {
+  async function createAdmin(): Promise<{
+    id: string;
+    email: string;
+    password: string;
+  }> {
     const password = 'AdminPassword123!';
     const email = `e2e-admin-${randomUUID()}@example.com`;
     const users = app.get(UsersRepository);
@@ -316,7 +409,12 @@ describe('concurrent recovery and last administrator', () => {
     const call =
       (method: 'get' | 'post' | 'patch' | 'delete') => (url: string) =>
         server[method](url).set('x-internal-service-token', INTERNAL);
-    return { get: call('get'), post: call('post'), patch: call('patch'), delete: call('delete') };
+    return {
+      get: call('get'),
+      post: call('post'),
+      patch: call('patch'),
+      delete: call('delete'),
+    };
   }
 
   it('lets only one concurrent reset consume the token', async () => {
@@ -329,10 +427,16 @@ describe('concurrent recovery and last administrator', () => {
     await http().post('/api/auth/forgot-password').send({ email }).expect(204);
     const token = resetTokens.at(-1)!;
     const results = await Promise.all([
-      http().post('/api/auth/reset-password').send({ token, password: 'RacePassword123!' }),
-      http().post('/api/auth/reset-password').send({ token, password: 'RacePassword123!' }),
+      http()
+        .post('/api/auth/reset-password')
+        .send({ token, password: 'RacePassword123!' }),
+      http()
+        .post('/api/auth/reset-password')
+        .send({ token, password: 'RacePassword123!' }),
     ]);
-    const statuses = results.map((result) => result.status).sort((left, right) => left - right);
+    const statuses = results
+      .map((result) => result.status)
+      .sort((left, right) => left - right);
     expect(statuses).toEqual([204, 400]);
   });
 });

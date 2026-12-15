@@ -14,7 +14,9 @@ describe('Gateway authentication', () => {
   let gateway: INestApplication;
 
   beforeAll(async () => {
-    const usersModule = await Test.createTestingModule({ imports: [UsersAppModule] })
+    const usersModule = await Test.createTestingModule({
+      imports: [UsersAppModule],
+    })
       .overrideProvider(MailerService)
       .useValue({
         isConfigured: () => false,
@@ -40,7 +42,11 @@ describe('Gateway authentication', () => {
       .setVersion('1.0')
       .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' })
       .build();
-    SwaggerModule.setup('api/docs', gateway, SwaggerModule.createDocument(gateway, swagger));
+    SwaggerModule.setup(
+      'api/docs',
+      gateway,
+      SwaggerModule.createDocument(gateway, swagger),
+    );
     await gateway.init();
   });
 
@@ -53,7 +59,9 @@ describe('Gateway authentication', () => {
 
   it('returns a Bearer token and documents public routes without a lock', async () => {
     const email = `e2e-gw-${Date.now()}@example.com`;
-    const guest = await request(gateway.getHttpServer()).get('/api/auth/session').expect(200);
+    const guest = await request(gateway.getHttpServer())
+      .get('/api/auth/session')
+      .expect(200);
     expect(guest.body).toEqual({ user: null });
 
     const registered = await request(gateway.getHttpServer())
@@ -70,7 +78,9 @@ describe('Gateway authentication', () => {
       .expect(200);
     expect(session.body.user.email).toBe(email);
 
-    await request(gateway.getHttpServer()).get('/api/auth/sessions').expect(401);
+    await request(gateway.getHttpServer())
+      .get('/api/auth/sessions')
+      .expect(401);
     await request(gateway.getHttpServer())
       .get('/api/auth/sessions')
       .set('Authorization', `Bearer ${token}`)
@@ -84,7 +94,9 @@ describe('Gateway authentication', () => {
       .set('Authorization', `Bearer ${token}`)
       .expect(401);
 
-    const docs = await request(gateway.getHttpServer()).get('/api/docs-json').expect(200);
+    const docs = await request(gateway.getHttpServer())
+      .get('/api/docs-json')
+      .expect(200);
     const schemes = docs.body.components?.securitySchemes ?? {};
     const bearer = Object.values(schemes).find(
       (scheme) =>

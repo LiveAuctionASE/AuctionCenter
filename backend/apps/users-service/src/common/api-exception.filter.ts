@@ -25,8 +25,11 @@ export class ApiExceptionFilter implements ExceptionFilter {
       const rawMessage =
         typeof body === 'string'
           ? body
-          : ((body as { message?: string | string[] }).message ?? exception.message);
-      const message = Array.isArray(rawMessage) ? rawMessage.join('; ') : rawMessage;
+          : ((body as { message?: string | string[] }).message ??
+            exception.message);
+      const message = Array.isArray(rawMessage)
+        ? rawMessage.join('; ')
+        : rawMessage;
       response.status(status).json({
         statusCode: status,
         code: status === 404 ? 'NOT_FOUND' : 'HTTP_ERROR',

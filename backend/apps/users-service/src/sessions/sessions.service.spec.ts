@@ -47,24 +47,34 @@ describe('SessionsService validation', () => {
 
   it('rejects a missing session, a revoked session, an expired session, and a disabled account', async () => {
     repository.findForUser.mockResolvedValueOnce(null);
-    await expect(service.validateSession(user.id, randomUUID())).rejects.toMatchObject({
+    await expect(
+      service.validateSession(user.id, randomUUID()),
+    ).rejects.toMatchObject({
       response: { code: 'SESSION_NOT_FOUND' },
     });
 
-    repository.findForUser.mockResolvedValueOnce(session({ isActive: false, revokedAt: new Date() }));
-    await expect(service.validateSession(user.id, randomUUID())).rejects.toMatchObject({
+    repository.findForUser.mockResolvedValueOnce(
+      session({ isActive: false, revokedAt: new Date() }),
+    );
+    await expect(
+      service.validateSession(user.id, randomUUID()),
+    ).rejects.toMatchObject({
       response: { code: 'SESSION_REVOKED' },
     });
 
     repository.findForUser.mockResolvedValueOnce(session({ isExpired: true }));
-    await expect(service.validateSession(user.id, randomUUID())).rejects.toMatchObject({
+    await expect(
+      service.validateSession(user.id, randomUUID()),
+    ).rejects.toMatchObject({
       response: { code: 'SESSION_EXPIRED' },
     });
 
     repository.findForUser.mockResolvedValueOnce(
       session({ user: { ...user, status: 'disabled' } }),
     );
-    await expect(service.validateSession(user.id, randomUUID())).rejects.toMatchObject({
+    await expect(
+      service.validateSession(user.id, randomUUID()),
+    ).rejects.toMatchObject({
       response: { code: 'ACCOUNT_DISABLED' },
     });
   });
@@ -72,7 +82,9 @@ describe('SessionsService validation', () => {
   it('accepts an active session owned by the user', async () => {
     const current = session();
     repository.findForUser.mockResolvedValue(current);
-    await expect(service.validateSession(user.id, current.id)).resolves.toMatchObject({
+    await expect(
+      service.validateSession(user.id, current.id),
+    ).resolves.toMatchObject({
       sessionId: current.id,
       user: { roles: ['bidder'], status: 'active' },
     });
@@ -84,7 +96,9 @@ describe('SessionsService validation', () => {
     repository.rotateRefresh.mockResolvedValue(null);
     repository.findById.mockResolvedValue(current);
     const refreshToken = `${current.id}.${'a'.repeat(32)}`;
-    await expect(service.rotateRefresh(refreshToken)).rejects.toBeInstanceOf(ApiException);
+    await expect(service.rotateRefresh(refreshToken)).rejects.toBeInstanceOf(
+      ApiException,
+    );
     expect(repository.revoke).toHaveBeenCalledWith(current.id, current.userId);
   });
 });

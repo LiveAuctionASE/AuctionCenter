@@ -19,8 +19,11 @@ export class GatewayConfig {
       config.get<string>('USERS_SERVICE_URL') ?? 'http://127.0.0.1:3001'
     ).replace(/\/+$/, '');
     this.internalToken = required(config, 'INTERNAL_SERVICE_TOKEN', 32);
-    this.timeoutMs = Number(config.get<string>('USERS_SERVICE_TIMEOUT_MS') ?? 5000);
-    const origin = config.get<string>('WEB_APP_ORIGIN') ?? 'http://localhost:5173';
+    this.timeoutMs = Number(
+      config.get<string>('USERS_SERVICE_TIMEOUT_MS') ?? 5000,
+    );
+    const origin =
+      config.get<string>('WEB_APP_ORIGIN') ?? 'http://localhost:5173';
     const extra = (config.get<string>('WEB_APP_ORIGINS') ?? '')
       .split(',')
       .map((value) => value.trim())
@@ -29,10 +32,16 @@ export class GatewayConfig {
   }
 }
 
-function required(config: ConfigService, key: string, minLength: number): string {
+function required(
+  config: ConfigService,
+  key: string,
+  minLength: number,
+): string {
   const value = config.get<string>(key)?.trim() ?? '';
   if (value.length < minLength || value === 'change_me') {
-    throw new Error(`${key} must be set to a random value of at least ${minLength} characters`);
+    throw new Error(
+      `${key} must be set to a random value of at least ${minLength} characters`,
+    );
   }
   return value;
 }

@@ -1,4 +1,8 @@
-import { SetMetadata, createParamDecorator, type ExecutionContext } from '@nestjs/common';
+import {
+  SetMetadata,
+  createParamDecorator,
+  type ExecutionContext,
+} from '@nestjs/common';
 import type { AuthUser } from '../domain/user';
 
 export const IS_PUBLIC = 'auth:public';
@@ -18,14 +22,18 @@ export type RequestPrincipal = {
 
 export const CurrentUser = createParamDecorator(
   (_data: unknown, context: ExecutionContext): AuthUser => {
-    const request = context.switchToHttp().getRequest<{ principal?: RequestPrincipal }>();
+    const request = context
+      .switchToHttp()
+      .getRequest<{ principal?: RequestPrincipal }>();
     return request.principal!.user;
   },
 );
 
 export const CurrentSessionId = createParamDecorator(
   (_data: unknown, context: ExecutionContext): string => {
-    const request = context.switchToHttp().getRequest<{ principal?: RequestPrincipal }>();
+    const request = context
+      .switchToHttp()
+      .getRequest<{ principal?: RequestPrincipal }>();
     return request.principal!.sessionId;
   },
 );

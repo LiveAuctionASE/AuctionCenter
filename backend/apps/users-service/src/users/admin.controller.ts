@@ -41,6 +41,10 @@ export class AdminController {
     @Param({ schema: userIdParamSchema }) params: { userId: string },
     @Body({ schema: adminUpdateBodySchema }) body: AdminUpdateBody,
   ) {
-    return this.users.updateAccount(params.userId, [...body.roles], body.status);
+    return this.users.updateAccount(
+      params.userId,
+      [...body.roles],
+      body.status,
+    );
   }
 }

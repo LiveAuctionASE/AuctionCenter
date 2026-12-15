@@ -21,23 +21,35 @@ describe('JwtVerifierService', () => {
   const sessionId = randomUUID();
 
   it('reads the user id and session id from a valid access token', () => {
-    const token = jwt.sign({ sub: userId, sessionId, jti: randomUUID() }, secret, {
-      issuer: 'livebid-auth',
-      audience: 'livebid-api',
-    });
+    const token = jwt.sign(
+      { sub: userId, sessionId, jti: randomUUID() },
+      secret,
+      {
+        issuer: 'livebid-auth',
+        audience: 'livebid-api',
+      },
+    );
     expect(verifier.verify(token)).toMatchObject({ sub: userId, sessionId });
   });
 
   it('rejects expired tokens and tokens with the wrong signature', () => {
-    const expired = jwt.sign({ sub: userId, sessionId, jti: randomUUID() }, secret, {
-      expiresIn: -1,
-      issuer: 'livebid-auth',
-      audience: 'livebid-api',
-    });
-    const forged = jwt.sign({ sub: userId, sessionId, jti: randomUUID() }, 'other-secret-other-secret-other-32', {
-      issuer: 'livebid-auth',
-      audience: 'livebid-api',
-    });
+    const expired = jwt.sign(
+      { sub: userId, sessionId, jti: randomUUID() },
+      secret,
+      {
+        expiresIn: -1,
+        issuer: 'livebid-auth',
+        audience: 'livebid-api',
+      },
+    );
+    const forged = jwt.sign(
+      { sub: userId, sessionId, jti: randomUUID() },
+      'other-secret-other-secret-other-32',
+      {
+        issuer: 'livebid-auth',
+        audience: 'livebid-api',
+      },
+    );
     expect(() => verifier.verify(expired)).toThrow(ApiException);
     expect(() => verifier.verify(forged)).toThrow(ApiException);
   });
