@@ -1,6 +1,8 @@
 import { AccountPage } from '../pages/AccountPage';
 import { AdminAccountsPage } from '../pages/AdminAccountsPage';
 import { CataloguePage } from '../pages/CataloguePage';
+import { CreateAuctionPage } from '../pages/CreateAuctionPage';
+import { EditAuctionPage } from '../pages/EditAuctionPage';
 import { ManagementPage } from '../pages/ManagementPage';
 import { ManageAuctionPage } from '../pages/ManageAuctionPage';
 import { RequireAccess } from './RequireAccess';
@@ -47,6 +49,14 @@ export function AppRouter() {
         </Route>
         <Route element={<RequireAccess roles={['auction-manager']} />}>
           <Route path="management" element={<ManagementPage />} />
+          <Route
+            path="management/auctions/new"
+            element={<CreateAuctionPage />}
+          />
+          <Route
+            path="management/auctions/:auctionId/edit"
+            element={<EditAuctionPage />}
+          />
           <Route
             path="management/auctions/:auctionId"
             element={<ManageAuctionPage />}

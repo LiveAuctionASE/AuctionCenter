@@ -7,6 +7,8 @@ export function apiErrorMessage(error: unknown) {
     EMAIL_TAKEN: 'An account with this email already exists.',
     LAST_ADMIN: 'Keep at least one active administrator.',
     ACCOUNT_DISABLED: 'Your account is disabled. Contact an administrator.',
+    ALREADY_PUBLISHED:
+      'This auction has already been published, so it can no longer be changed.',
   };
   const known = codes[error.response?.data?.code];
   if (known) return known;

@@ -99,23 +99,25 @@ Shared Git ignore rules live in the repository root `.gitignore`.
 
 ## Routes
 
-| URL                                | Page                                                             |
-| ---------------------------------- | ---------------------------------------------------------------- |
-| `/`                                | Home                                                             |
-| `/auctions`                        | List of auctions                                                 |
-| `/auctions/:auctionId`             | Auction details and its lots                                     |
-| `/auctions/:auctionId/lots/:lotId` | Lot details: image, description, price, closing                  |
-| `/login`                           | Login                                                            |
-| `/register`                        | Register a new account                                           |
-| `/forgot-password`                 | Request a password reset link                                    |
-| `/reset-password?token=…`          | Choose a new password, opened from the link                      |
-| `/account`                         | Account details and password change (signed in)                  |
-| `/admin`                           | Account/role administration (admin)                              |
-| `/catalogue`                       | Lot preparation (cataloguer)                                     |
-| `/management`                      | Auction management (auction-manager)                             |
-| `/management/auctions/:auctionId`  | Terms, publication, registrations and disputes (auction-manager) |
-| `/style-guide`                     | Shared components (development only)                             |
-| Any other path                     | Not found, with a link home                                      |
+| URL                                    | Page                                                             |
+| -------------------------------------- | ---------------------------------------------------------------- |
+| `/`                                    | Home                                                             |
+| `/auctions`                            | List of auctions                                                 |
+| `/auctions/:auctionId`                 | Auction details and its lots                                     |
+| `/auctions/:auctionId/lots/:lotId`     | Lot details: image, description, price, closing                  |
+| `/login`                               | Login                                                            |
+| `/register`                            | Register a new account                                           |
+| `/forgot-password`                     | Request a password reset link                                    |
+| `/reset-password?token=…`              | Choose a new password, opened from the link                      |
+| `/account`                             | Account details and password change (signed in)                  |
+| `/admin`                               | Account/role administration (admin)                              |
+| `/catalogue`                           | Lot preparation (cataloguer)                                     |
+| `/management`                          | Auction management (auction-manager)                             |
+| `/management/auctions/new`             | Create a draft auction (auction-manager)                         |
+| `/management/auctions/:auctionId`      | Terms, publication, registrations and disputes (auction-manager) |
+| `/management/auctions/:auctionId/edit` | Edit a draft auction's details (auction-manager)                 |
+| `/style-guide`                         | Shared components (development only)                             |
+| Any other path                         | Not found, with a link home                                      |
 
 `AppRouter` renders the matching page inside `MainLayout` through React Router's
 `Outlet`. The layout keeps the shared header and navigation visible on every page.
@@ -154,7 +156,7 @@ Roles are `bidder`, `cataloguer`, `auction-manager`, and `admin`; the correspond
 - Account settings update name/email with current-password proof. Password changes require confirmation and return to login.
 - Administrators search accounts, assign additive roles, and enable/disable accounts.
 - Cataloguers create/edit lots in draft auctions and mark them ready.
-- Auction managers edit draft terms, publish auctions, review/revoke bidder registrations and resolve/dismiss disputes.
+- Auction managers create draft auctions and edit their title, description and times, edit draft terms, publish auctions, review/revoke bidder registrations and resolve/dismiss disputes. Times are entered in the user's local time zone and sent to the API in UTC. Published auctions cannot be edited.
 - Bidders accept versioned terms separately for each auction, request approval, see status/reasons, and refresh approval. A bid form is available only with current approval/current terms. The server must recheck all conditions before accepting a bid.
 - Registered bidders can raise disputes and see outcomes.
 - Forgot/reset password pages use API endpoints; expiry, single use and actual email delivery belong to the backend.
