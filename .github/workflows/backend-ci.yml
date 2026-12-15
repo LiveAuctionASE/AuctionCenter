@@ -1,3 +1,4 @@
+
 name: Backend CI
 
 on:
@@ -208,10 +209,77 @@ jobs:
       - name: Run automated tests
         run: python -m pytest -v
 
+  docker:
+    name: Backend Docker
+    needs: [checks, media-service-checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: backend
+        shell: bash
+
+    env:
+      IMAGE_VERSION: ${{ github.sha }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Prepare CI environment
+        run: |
+          cp .env.example .env
+
+          while IFS='=' read -r key value; do
+            case "$key" in
+              POSTGRES_PASSWORD|*_DB_PASSWORD|JWT_ACCESS_SECRET|INTERNAL_SERVICE_TOKEN)
+                secret="$(openssl rand -hex 32)"
+                echo "::add-mask::$secret"
+                sed -i "s/^${key}=.*/${key}=${secret}/" .env
+                ;;
+            esac
+          done < .env.example
+
+      - name: Build versioned backend images
+        run: docker compose build api-gateway users-service
+
+      - name: Start backend containers
+        run: |
+          docker compose up -d --no-build --wait --wait-timeout 120 \
+            postgres mailpit users-service api-gateway
+
+      - name: Verify backend containers
+        run: bash scripts/smoke-container.sh
+
+      - name: Save versioned backend images
+        run: |
+          docker image save \
+            "auctioncenter-api-gateway:$IMAGE_VERSION" \
+            "auctioncenter-users-service:$IMAGE_VERSION" \
+            | gzip > backend-images.tar.gz
+
+      - name: Upload Docker images
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-images-${{ github.sha }}
+          path: backend/backend-images.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Container logs
+        if: ${{ failure() }}
+        run: docker compose logs
+
+      - name: Stop backend containers
+        if: ${{ always() }}
+        run: docker compose down --volumes
+
   quality-gate:
     name: Backend quality gate
     if: ${{ always() }}
-    needs: [checks, media-service-checks]
+    needs: [checks, media-service-checks, docker]
     runs-on: ubuntu-latest
     timeout-minutes: 2
 
@@ -220,6 +288,7 @@ jobs:
         env:
           CHECKS_RESULT: ${{ needs.checks.result }}
           MEDIA_RESULT: ${{ needs.media-service-checks.result }}
+          DOCKER_RESULT: ${{ needs.docker.result }}
         run: |
           {
             echo "## Backend quality gate"
@@ -228,7 +297,9 @@ jobs:
             echo "| --- | --- |"
             echo "| Backend quality, tests, build and smoke tests | $CHECKS_RESULT |"
             echo "| Media Service checks | $MEDIA_RESULT |"
+            echo "| Docker build and container smoke tests | $DOCKER_RESULT |"
           } >> "$GITHUB_STEP_SUMMARY"
 
           test "$CHECKS_RESULT" = success
           test "$MEDIA_RESULT" = success
+          test "$DOCKER_RESULT" = success
