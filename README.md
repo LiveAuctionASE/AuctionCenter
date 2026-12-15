@@ -220,16 +220,57 @@ and direct pushes. Workflow files alone do not enable these GitHub settings.
 
 ## Backend CI
 
-[Backend CI](.github/workflows/backend-ci.yml) runs on every pull request, on
-pushes to `main`, and on manual dispatch. The job is named **Backend checks**.
-It installs the backend, then runs lint, unit tests, end-to-end tests against
-PostgreSQL 16, and the production build.
+[Backend CI](.github/workflows/backend-ci.yml) runs on every
+pull request, on pushes to `main`, and on manual dispatch.
 
-End-to-end tests use a database started by the workflow. They do not read a
-local `.env` file. The database password in that workflow is only for CI.
+### Backend checks (Node.js 24 / NestJS)
 
-To block a merge until those tests pass, a repository administrator opens
-**Settings → Branches → Branch protection** for `main` and requires the status
-check **Backend checks**. The workflow file does not turn that setting on by
-itself. Direct pushes to `main` should stay disabled, so the check runs on the
-pull request before merge.
+- Dependency installation using npm ci.
+- Static code analysis using Oxlint.
+- Cyclomatic complexity limit: 20.
+- Maximum nesting depth: 4.
+- Formatting validation using Prettier.
+- Code duplication analysis using jscpd (maximum 5%).
+- Automated unit tests and coverage reporting.
+- End-to-end tests using PostgreSQL 16.
+- Production build verification.
+- API and database smoke tests.
+
+### Media Service checks (Python 3.14 / FastAPI)
+
+- Dependency installation.
+- Automated tests using Pytest.
+
+Additional Media Service quality checks, database integration,
+coverage reporting, and smoke tests are implemented in PR #18
+and are pending integration.
+
+### Backend quality gate
+
+The Backend quality gate requires both Backend checks and
+Media Service checks to pass successfully.
+
+Failed or skipped required jobs cause the quality gate to fail.
+
+Test results, coverage reports, duplication reports, and
+application logs are uploaded as CI artifacts and retained
+for 14 days.
+
+Coverage reports are used to identify testing gaps rather
+than as the sole measure of test quality.
+
+### Branch protection
+
+The main branch requires both status checks:
+
+- Frontend quality gate
+- Backend quality gate
+
+Pull requests must also receive approval from at least one
+other team member before merging.
+
+### Next steps
+
+- Integrate the extended Media Service quality checks.
+- Integrate versioned Docker image builds and container
+  smoke tests into the backend CI pipeline.
