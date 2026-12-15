@@ -7,11 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import * as authService from '../services/authService';
-import {
-  clearCsrfToken,
-  fetchSession,
-  onSessionExpired,
-} from '../services/apiClient';
+import { fetchSession, onSessionExpired } from '../services/apiClient';
 import type { LoginDetails, RegisterDetails, User } from '../types/auth';
 import { AuthContext, type AuthContextValue } from './AuthContext';
 
@@ -58,11 +54,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser,
       login: async (details: LoginDetails) => {
         setUser(await authService.login(details));
-        clearCsrfToken();
       },
       register: async (details: RegisterDetails) => {
         setUser(await authService.register(details));
-        clearCsrfToken();
       },
       logout: async () => {
         await authService.logout();

@@ -6,23 +6,25 @@ import {
 } from 'axios';
 import {
   apiClient,
-  clearCsrfToken,
+  clearAccessToken,
   fetchSession,
+  getAccessToken,
   onSessionExpired,
+  setAccessToken,
 } from '../../src/services/apiClient';
 const originalAdapter = apiClient.defaults.adapter;
 afterEach(() => {
   apiClient.defaults.adapter = originalAdapter;
-  clearCsrfToken();
+  clearAccessToken();
 });
 function installAdapter(
-  handler: (config: InternalAxiosRequestConfig) => unknown,
+  handler: (config: InternalAxiosRequestConfig) => unknown | Promise<unknown>,
 ) {
   const calls: InternalAxiosRequestConfig[] = [];
   const adapter: AxiosAdapter = async (config) => {
     calls.push(config);
     return {
-      data: handler(config),
+      data: await handler(config),
       status: 200,
       statusText: 'OK',
       headers: {},
@@ -44,35 +46,51 @@ function rejectStatus(
     data: {},
   });
 }
-describe('cookie and CSRF transport', () => {
-  it('shares CSRF bootstrap across concurrent writes and includes cookies', async () => {
-    const calls = installAdapter((config) =>
-      config.url === '/auth/session'
-        ? { user: null, csrfToken: 'csrf-one' }
-        : {},
-    );
+describe('Bearer transport', () => {
+  it('sends the stored token on reads and writes without cookies, CSRF, or bootstrap', async () => {
+    setAccessToken('access-one');
+    const calls = installAdapter(() => ({}));
     await Promise.all([
       apiClient.post('/first', {}),
       apiClient.patch('/second', {}),
+      apiClient.get('/third'),
     ]);
-    expect(calls.filter((call) => call.url === '/auth/session')).toHaveLength(
-      1,
-    );
-    const writes = calls.filter((call) => call.method !== 'get');
-    expect(writes).toHaveLength(2);
-    writes.forEach((config) => {
-      expect(config.withCredentials).toBe(true);
-      expect(config.headers.get('X-CSRF-Token')).toBe('csrf-one');
+    expect(calls).toHaveLength(3);
+    calls.forEach((config) => {
+      expect(config.withCredentials).not.toBe(true);
+      expect(config.headers.get('X-CSRF-Token')).toBeUndefined();
+      expect(config.headers.get('Authorization')).toBe('Bearer access-one');
     });
   });
-  it('refuses writes when CSRF bootstrap returns no token', async () => {
-    const calls = installAdapter(() => ({ user: null }));
-    await expect(apiClient.post('/mutation', {})).rejects.toThrow(
-      'Missing CSRF token',
-    );
-    expect(calls.map((call) => call.url)).toEqual(['/auth/session']);
+  it('allows public writes without a token or anonymous bootstrap', async () => {
+    const calls = installAdapter(() => ({}));
+    await apiClient.post('/auth/forgot-password', {});
+    expect(calls.map((call) => call.url)).toEqual(['/auth/forgot-password']);
+    expect(calls[0].headers.get('Authorization')).toBeUndefined();
   });
-  it('expires protected access on 401 but not on permission errors', async () => {
+  it('shares session reads and removes a rejected stored token on 200 user null', async () => {
+    setAccessToken('expired');
+    const calls = installAdapter(() => ({ user: null }));
+    await Promise.all([fetchSession(), fetchSession()]);
+    expect(calls).toHaveLength(1);
+    expect(getAccessToken()).toBeNull();
+  });
+  it('keeps a token during session outages so restoration can be retried', async () => {
+    setAccessToken('retry');
+    installAdapter((config) => rejectStatus(config, 503));
+    await expect(fetchSession()).rejects.toMatchObject({
+      response: { status: 503 },
+    });
+    expect(getAccessToken()).toBe('retry');
+  });
+  it('keeps a valid session token', async () => {
+    setAccessToken('active');
+    installAdapter(() => ({ user: { id: 'u1' } }));
+    await fetchSession();
+    expect(getAccessToken()).toBe('active');
+  });
+  it('clears protected access on 401 but preserves permission failures and rejected login', async () => {
+    setAccessToken('active');
     let expirations = 0;
     const unsubscribe = onSessionExpired(() => {
       expirations += 1;
@@ -81,36 +99,39 @@ describe('cookie and CSRF transport', () => {
       rejectStatus(config, config.url === '/forbidden' ? 403 : 401),
     );
     try {
-      await expect(apiClient.get('/forbidden')).rejects.toMatchObject({
-        response: { status: 403 },
-      });
-      expect(expirations).toBe(0);
-      await expect(apiClient.get('/account')).rejects.toMatchObject({
-        response: { status: 401 },
-      });
-      expect(expirations).toBe(1);
-    } finally {
-      unsubscribe();
-    }
-  });
-  it('does not expire a session for a rejected login', async () => {
-    let expirations = 0;
-    const unsubscribe = onSessionExpired(() => {
-      expirations += 1;
-    });
-    installAdapter((config) =>
-      config.url === '/auth/session'
-        ? { user: null, csrfToken: 'csrf' }
-        : rejectStatus(config, 401),
-    );
-    try {
-      await fetchSession();
+      await expect(apiClient.get('/forbidden')).rejects.toBeInstanceOf(
+        AxiosError,
+      );
       await expect(apiClient.post('/auth/login', {})).rejects.toBeInstanceOf(
         AxiosError,
       );
       expect(expirations).toBe(0);
+      expect(getAccessToken()).toBe('active');
+      await expect(apiClient.get('/account')).rejects.toBeInstanceOf(
+        AxiosError,
+      );
+      expect(expirations).toBe(1);
+      expect(getAccessToken()).toBeNull();
     } finally {
       unsubscribe();
     }
+  });
+  it('does not let a late 401 from an older token clear a new login', async () => {
+    setAccessToken('old');
+    installAdapter((config) => {
+      setAccessToken('new');
+      return rejectStatus(config, 401);
+    });
+    await expect(apiClient.get('/account')).rejects.toBeInstanceOf(AxiosError);
+    expect(getAccessToken()).toBe('new');
+  });
+  it('does not let a late guest lookup clear a new login', async () => {
+    setAccessToken('old');
+    installAdapter(() => {
+      setAccessToken('new');
+      return { user: null };
+    });
+    await fetchSession();
+    expect(getAccessToken()).toBe('new');
   });
 });

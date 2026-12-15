@@ -15,9 +15,12 @@ import type {
 
 test('administrators manage roles and account status', async ({ page }) => {
   const account = { ...makeUser(), id: 'u2', email: 'bidder@example.com' };
-  const requests = await mockApi(page, ({ path, method, body }) => {
+  const requests = await mockApi(page, ({ path, method, body, query }) => {
     if (path === '/auth/session') return sessionReply(makeUser(['admin']));
-    if (path === '/admin/accounts') return { json: [account] };
+    if (path === '/admin/accounts')
+      return {
+        json: account.email.includes(query.search ?? '') ? [account] : [],
+      };
     if (path === '/admin/accounts/u2' && method === 'PATCH') {
       Object.assign(account, body);
       return { json: account };

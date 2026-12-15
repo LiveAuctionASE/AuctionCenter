@@ -212,13 +212,13 @@ test('website admin changes roles and disables accounts while preserving the las
     .uncheck();
   await admin.getByRole('button', { name: 'Save access' }).click();
   await expect(admin.getByRole('alert')).toContainText(
-    'conflicts with an existing record',
+    'Keep at least one active administrator.',
   );
   await page.getByRole('button', { name: 'Log out', exact: true }).click();
   await page.goto('/login');
   await fillLogin(page, 'bidder@demo.test', 'Demo1234!');
   await expect(page.getByRole('alert')).toContainText(
-    'Email or password is incorrect.',
+    'Your account is disabled.',
   );
 });
 

@@ -6,7 +6,7 @@ import {
 import { authRoutes } from './authRoutes';
 import { auctionRoutes } from './auctionRoutes';
 import { check, DemoError } from './http';
-import { csrf, demoStorageKey, loadDemo } from './store';
+import { demoStorageKey, loadDemo } from './store';
 import { demoChangeEvent } from './events';
 // No network fallback: unknown demo endpoints fail explicitly.
 export function createDemoAdapter(
@@ -20,12 +20,6 @@ export function createDemoAdapter(
       const state = await loadDemo(storage, now());
       const method = config.method ?? 'get';
       const path = config.url ?? '';
-      if (!['get', 'head', 'options'].includes(method))
-        check(
-          config.headers.get('X-CSRF-Token') === csrf(sessions),
-          403,
-          'CSRF_INVALID',
-        );
       const route = [...authRoutes, ...auctionRoutes].find(
         (item) => item.method === method && item.path.test(path),
       );
@@ -36,7 +30,7 @@ export function createDemoAdapter(
           ? JSON.parse(config.data)
           : (config.data ?? {});
       const data = await route.handle(
-        { state, sessions, body, now: now() },
+        { state, sessions, body, query: config.params ?? {}, now: now() },
         match,
       );
       storage.setItem(demoStorageKey, JSON.stringify(state));

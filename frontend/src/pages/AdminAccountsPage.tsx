@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { PageHeading } from '../components/atoms/PageHeading';
+import { Button } from '../components/atoms/Button';
 import { TextField } from '../components/molecules/TextField';
 import { DataState } from '../components/molecules/DataState';
 import { Card } from '../components/molecules/Card';
@@ -8,16 +9,20 @@ import { getAccounts } from '../services/accessService';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useAuth } from '../hooks/useAuth';
 import { useNavigate } from 'react-router';
+function loadAccounts(key: string) {
+  const { search, page } = JSON.parse(key) as { search: string; page: number };
+  return getAccounts(search, page);
+}
 export function AdminAccountsPage() {
-  const result = useAsyncData('accounts', getAccounts);
   const { user, setUser } = useAuth();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
-  const accounts = result.data?.filter((account) =>
-    `${account.name} ${account.email}`
-      .toLowerCase()
-      .includes(query.toLowerCase()),
+  const [page, setPage] = useState(1);
+  const result = useAsyncData(
+    JSON.stringify({ search: query, page }),
+    loadAccounts,
   );
+  const accounts = result.data;
   return (
     <>
       <PageHeading>Manage accounts</PageHeading>
@@ -28,7 +33,10 @@ export function AdminAccountsPage() {
       <TextField
         label="Find account"
         value={query}
-        onChange={(event) => setQuery(event.target.value)}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setPage(1);
+        }}
       />
       <DataState
         loading={result.isLoading}
@@ -63,6 +71,21 @@ export function AdminAccountsPage() {
           ))}
         </div>
       </DataState>
+      <div className="button-row" aria-label="Account pages">
+        <Button
+          disabled={page === 1 || result.isLoading}
+          onClick={() => setPage(page - 1)}
+        >
+          Previous
+        </Button>
+        <span>Page {page}</span>
+        <Button
+          disabled={result.isLoading || !accounts || accounts.length < 100}
+          onClick={() => setPage(page + 1)}
+        >
+          Next
+        </Button>
+      </div>
     </>
   );
 }

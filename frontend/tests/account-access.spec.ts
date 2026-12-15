@@ -1,7 +1,7 @@
 import { test, expect, corsHeaders } from './fixtures';
 import { makeUser, mockApi, sessionReply } from './apiMock';
 
-test('guests return to a protected page after login, with CSRF on mutations', async ({
+test('guests return to a protected page after login, with Bearer authentication', async ({
   page,
 }) => {
   let signedIn = false;
@@ -10,13 +10,13 @@ test('guests return to a protected page after login, with CSRF on mutations', as
     if (path === '/auth/session') return sessionReply(signedIn ? user : null);
     if (path === '/auth/login') {
       signedIn = true;
-      return { json: user };
+      return { json: { accessToken: 'test-access-token', user } };
     }
   });
   await page.goto('/account');
   await expect(page).toHaveURL(/login\?returnTo=%2Faccount$/);
   await page.getByLabel('Email', { exact: true }).fill(user.email);
-  await page.getByLabel('Password', { exact: true }).fill('password123');
+  await page.getByLabel('Password', { exact: true }).fill('Password123!');
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'My account', exact: true }),
@@ -25,9 +25,13 @@ test('guests return to a protected page after login, with CSRF on mutations', as
   await expect(
     page.getByRole('heading', { name: 'My account', exact: true }),
   ).toBeVisible();
-  expect(received.find((entry) => entry.path === '/auth/login')?.csrf).toBe(
-    'test-csrf',
-  );
+  expect(
+    received.find((entry) => entry.path === '/auth/login')?.authorization,
+  ).toBe(undefined);
+  expect(
+    received.filter((entry) => entry.path === '/auth/session').at(-1)
+      ?.authorization,
+  ).toBe('Bearer test-access-token');
 });
 
 test('account details and password changes send the intended data', async ({
@@ -66,14 +70,14 @@ test('account details and password changes send the intended data', async ({
   await password.getByLabel('Current password').fill('oldpassword');
   await password
     .getByLabel('New password', { exact: true })
-    .fill('newpassword');
+    .fill('Newpassword1!');
   await password.getByLabel('Confirm new password').fill('mismatched');
   await password.getByRole('button', { name: 'Change password' }).click();
   await expect(password.getByLabel('Confirm new password')).toBeFocused();
   expect(
     received.filter((entry) => entry.path === '/account/change-password'),
   ).toHaveLength(0);
-  await password.getByLabel('Confirm new password').fill('newpassword');
+  await password.getByLabel('Confirm new password').fill('Newpassword1!');
   await password.getByRole('button', { name: 'Change password' }).click();
   await expect(
     page.getByRole('heading', { name: 'Login', exact: true }),
@@ -86,7 +90,7 @@ test('account details and password changes send the intended data', async ({
   });
   expect(
     received.find((entry) => entry.path === '/account/change-password')?.body,
-  ).toEqual({ currentPassword: 'oldpassword', password: 'newpassword' });
+  ).toEqual({ currentPassword: 'oldpassword', password: 'Newpassword1!' });
 });
 
 test('failed logout keeps the account visible, successful logout ends the session', async ({
@@ -254,4 +258,30 @@ test('account mutations stay pending and ignore repeated submissions', async ({
   release();
   await expect(profile.getByRole('status')).toContainText('Account updated');
   await expect(submit).toBeEnabled();
+});
+
+test('server validation messages appear on matching account fields and receive focus', async ({
+  page,
+}) => {
+  await mockApi(page, ({ path }) => {
+    if (path === '/auth/session') return sessionReply(makeUser());
+    if (path === '/account')
+      return {
+        status: 422,
+        json: {
+          code: 'VALIDATION_ERROR',
+          errors: [
+            { field: 'email', message: 'Use an approved email address.' },
+          ],
+        },
+      };
+  });
+  await page.goto('/account');
+  const form = page.getByRole('form', { name: 'Account details', exact: true });
+  await form.getByLabel('Current password').fill('valid');
+  await form.getByRole('button', { name: 'Save account' }).click();
+  await expect(
+    form.getByLabel('Email', { exact: true }),
+  ).toHaveAccessibleDescription('Use an approved email address.');
+  await expect(form.getByLabel('Email', { exact: true })).toBeFocused();
 });
