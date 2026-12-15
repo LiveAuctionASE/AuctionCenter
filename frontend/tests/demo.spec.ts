@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { expectSignedOut, openSignedInTab } from './sessionTabs';
+import { pngFile } from './lotHelpers';
 // No page.route mocks here: these tests exercise the actual browser demo adapter.
 async function switchAccount(page: Page, role: string) {
   await page
@@ -201,6 +202,11 @@ test('website cataloguing and publication use the same persistent demo data', as
   await page.getByRole('button', { name: 'Edit Draft lounge chair' }).click();
   const edit = page.getByRole('form', { name: 'Edit lot', exact: true });
   await edit.getByLabel('Title', { exact: true }).fill('Prepared lounge chair');
+  await edit.getByLabel('Reserve price (€, optional)').fill('3333');
+  await edit.getByLabel('Add photos').setInputFiles(pngFile('chair.png'));
+  await expect(
+    edit.getByRole('img', { name: 'Preview of photo 1' }),
+  ).toBeVisible();
   await edit.getByLabel('Preparation status').selectOption('ready');
   await edit.getByRole('button', { name: 'Save lot' }).click();
   await expect(
@@ -225,6 +231,12 @@ test('website cataloguing and publication use the same persistent demo data', as
   await expect(
     page.getByRole('heading', { name: 'Prepared lounge chair', exact: true }),
   ).toBeVisible();
+  // The uploaded photo is public; the hidden reserve is not.
+  await page.getByRole('link', { name: 'Prepared lounge chair' }).click();
+  await expect(
+    page.getByRole('img', { name: 'Prepared lounge chair' }),
+  ).toHaveAttribute('src', /^data:image\/jpeg/);
+  await expect(page.getByText(/3,?333/)).toHaveCount(0);
 });
 
 test('website admin changes roles and disables accounts while preserving the last admin', async ({

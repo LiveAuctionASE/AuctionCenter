@@ -1,6 +1,8 @@
 import { amountError } from '../utils/bidding';
+import { maxPhotosPerLot } from '../utils/lotPhotos';
 import type { LotInput, RegistrationStatus } from '../types/access';
 import { auctionFor, auctionList, check, requireUser, value } from './http';
+import { attachPhotos, publicLot, uploadPhoto } from './lotPhotos';
 import type { DemoContext, DemoRoute } from './types';
 function registrationFor(ctx: DemoContext, auctionId: string, userId: string) {
   return ctx.state.registrations.find(
@@ -194,7 +196,7 @@ function saveLot(ctx: DemoContext, lotId?: string) {
     : undefined;
   if (lotId)
     check(existing && existing.status !== 'published', 409, 'LOT_NOT_EDITABLE');
-  const details = lotDetails(ctx);
+  const { photoIds, ...details } = lotDetails(ctx);
   check(
     !ctx.state.lots.some(
       (lot) =>
@@ -208,11 +210,52 @@ function saveLot(ctx: DemoContext, lotId?: string) {
   check(
     Date.parse(details.closesAt) >= Date.parse(auction.startsAt) &&
       Date.parse(details.closesAt) <= Date.parse(auction.endsAt),
+    422,
+    'CLOSING_TIME_OUTSIDE_AUCTION',
   );
-  const lot = { ...details, id: lotId ?? crypto.randomUUID() };
+  check(details.status === 'draft' || photoIds.length, 422, 'PHOTO_REQUIRED');
+  const lot = {
+    ...details,
+    id: lotId ?? crypto.randomUUID(),
+    photos: attachPhotos(ctx, existing?.photos ?? [], photoIds),
+    mainPhotoId: details.mainPhotoId ?? photoIds[0] ?? null,
+  };
   if (existing) Object.assign(existing, lot);
   else ctx.state.lots.push(lot);
   return lot;
+}
+function lotMoney(ctx: DemoContext) {
+  const [starting, low, high, reserve] = [
+    'startingPrice',
+    'estimateLow',
+    'estimateHigh',
+    'reservePrice',
+  ].map((key) => value(ctx, key));
+  check(
+    [starting, low, high].every((amount) => !amountError(amount, 0.01)) &&
+      Number(low) <= Number(high),
+  );
+  check(
+    !reserve ||
+      (!amountError(reserve, 0.01) && Number(reserve) >= Number(starting)),
+  );
+  return {
+    startingPrice: Number(starting),
+    estimateLow: Number(low),
+    estimateHigh: Number(high),
+    reservePrice: reserve ? Number(reserve) : null,
+  };
+}
+function lotPhotoIds(ctx: DemoContext) {
+  const ids: unknown = ctx.body.photoIds;
+  check(
+    Array.isArray(ids) &&
+      ids.length <= maxPhotosPerLot &&
+      ids.every((id) => typeof id === 'string'),
+  );
+  const main = ctx.body.mainPhotoId ?? null;
+  check(main === null || (typeof main === 'string' && ids.includes(main)));
+  return { photoIds: ids as string[], mainPhotoId: main };
 }
 function lotDetails(ctx: DemoContext): LotInput {
   const lotNumber = Number(ctx.body.lotNumber);
@@ -220,7 +263,7 @@ function lotDetails(ctx: DemoContext): LotInput {
   check(
     value(ctx, 'title') &&
       value(ctx, 'description') &&
-      !amountError(value(ctx, 'startingPrice'), 0.01),
+      value(ctx, 'conditionReport'),
   );
   check(
     Number.isFinite(Date.parse(value(ctx, 'closesAt'))) &&
@@ -231,9 +274,11 @@ function lotDetails(ctx: DemoContext): LotInput {
     lotNumber,
     title: value(ctx, 'title'),
     description: value(ctx, 'description'),
-    startingPrice: Number(ctx.body.startingPrice),
+    conditionReport: value(ctx, 'conditionReport'),
+    ...lotMoney(ctx),
     closesAt: value(ctx, 'closesAt'),
     status: value(ctx, 'status') === 'ready' ? 'ready' : 'draft',
+    ...lotPhotoIds(ctx),
   };
 }
 export const auctionRoutes: DemoRoute[] = [
@@ -253,9 +298,9 @@ export const auctionRoutes: DemoRoute[] = [
     path: /^\/auctions\/([^/]+)\/lots$/,
     handle: (ctx, m) => {
       auctionFor(ctx, m[1], true);
-      return ctx.state.lots.filter(
-        (lot) => lot.auctionId === m[1] && lot.status === 'published',
-      );
+      return ctx.state.lots
+        .filter((lot) => lot.auctionId === m[1] && lot.status === 'published')
+        .map(publicLot);
     },
   },
   {
@@ -267,7 +312,7 @@ export const auctionRoutes: DemoRoute[] = [
       );
       check(lot, 404, 'NOT_FOUND');
       auctionFor(ctx, lot.auctionId, true);
-      return lot;
+      return publicLot(lot);
     },
   },
   {
@@ -392,6 +437,11 @@ export const auctionRoutes: DemoRoute[] = [
       requireUser(ctx, ['cataloguer']);
       return ctx.state.lots;
     },
+  },
+  {
+    method: 'post',
+    path: /^\/catalogue\/photos$/,
+    handle: (ctx) => uploadPhoto(ctx),
   },
   {
     method: 'post',

@@ -9,6 +9,7 @@ import type {
   CatalogueLot,
   Dispute,
   LotInput,
+  LotPhoto,
   ManagedAuction,
   RegistrationStatus,
 } from '../types/access';
@@ -141,6 +142,16 @@ export async function saveLot(id: string | undefined, details: LotInput) {
           details,
         )
       : await apiClient.post<CatalogueLot>('/catalogue/lots', details)
+  ).data;
+}
+// Photos are uploaded first; saving the lot then attaches them by id, in order.
+export async function uploadLotPhoto(file: File) {
+  const data = new FormData();
+  data.append('file', file);
+  return (
+    await apiClient.post<LotPhoto>('/catalogue/photos', data, {
+      timeout: 60_000,
+    })
   ).data;
 }
 

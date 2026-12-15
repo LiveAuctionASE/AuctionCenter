@@ -91,6 +91,7 @@ Owner: auction/catalogue backend team. Types are maintained in [access.ts](../fr
 | -------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------- |
 | GET `/catalogue/auctions`                                      | none              | 200 `ManagedAuction[]`; cataloguer; available preparation auctions              |
 | GET `/catalogue/lots`                                          | none              | 200 `CatalogueLot[]`; cataloguer                                                |
+| POST `/catalogue/photos`                                       | multipart `file`  | 201 `LotPhoto`; cataloguer; 413 `FILE_TOO_LARGE`, 415 `UNSUPPORTED_FILE_TYPE`   |
 | POST `/catalogue/lots`                                         | `LotInput`        | 201 `CatalogueLot`; cataloguer; draft auction only                              |
 | PATCH `/catalogue/lots/:lotId`                                 | `LotInput`        | 200 `CatalogueLot`; cataloguer; unpublished lot in a draft auction              |
 | GET `/management/auctions`                                     | none              | 200 `ManagedAuction[]`; auction-manager                                         |
@@ -110,10 +111,18 @@ type LotInput = {
   lotNumber: number;
   title: string;
   description: string;
+  conditionReport: string;
   startingPrice: number;
+  estimateLow: number;
+  estimateHigh: number;
+  reservePrice: number | null; // staff-only, never in public responses
   closesAt: string;
   status: "draft" | "ready";
+  photoIds: string[]; // photo order
+  mainPhotoId: string | null; // null or one of photoIds
 };
+type LotPhoto = { id: string; url: string };
+// CatalogueLot also has every LotInput field except photoIds, plus photos: LotPhoto[] in display order.
 type AuctionInput = {
   title: string;
   description: string;
@@ -127,12 +136,17 @@ Required server behavior:
 - Supply at least one draft auction through an auction-team creation/seed procedure. Auction creation is not exposed by the current frontend, and no create-auction endpoint contract is proposed here.
 - Auction creation and editing (FE-05: `/management/auctions/new` and `/management/auctions/:id/edit`) use `POST /management/auctions` and `PATCH /management/auctions/:id`. Always create auctions as `draft`, and never accept `id`, `status` or `lotCount` from the body. Reject missing text, or an `endsAt` that is not after `startsAt`, with 422. Only draft auctions can be edited; otherwise return 409 `ALREADY_PUBLISHED`. Once these endpoints exist, they replace the seed-only setup above. Lot scheduling and publication checks belong to FE-09.
 - Validate positive integer lot numbers, uniqueness per auction, complete text, finite positive two-decimal prices, valid UTC timestamps and closing times within the auction schedule.
+- Lot details (FE-06): also require a condition report, finite positive two-decimal EUR estimates with the lower estimate not above the upper one, and an optional reserve not below the starting price. Return 409 `LOT_NUMBER_TAKEN` for a lot number already used in the auction, 422 `CLOSING_TIME_OUTSIDE_AUCTION` for a closing time outside the schedule, and 409 `LOT_NOT_EDITABLE` when a published lot is edited.
+- Lot photos (FE-06) are uploaded one by one with `POST /catalogue/photos` before the lot is saved; saving the lot attaches them by id in the given order. Accept only `image/jpeg`, `image/png` and `image/webp` (check the file content, not just the name), at most 5 MB each and at most 10 per lot; the frontend enforces the same limits. Return a `url` the browser can display. The gateway can forward uploads to the media service's `POST /api/media/upload`, which does not validate type or size or serve files yet. Delete uploads that are never attached to a lot. Marking a lot `ready` requires at least one photo (422 `PHOTO_REQUIRED`).
+- `reservePrice` is staff-only. Return it only from catalogue endpoints, and build public lot responses (`GET /auctions/:id/lots`, `GET /lots/:id`) from an explicit list of public fields so it can never leak. Public lots may include `conditionReport`, the estimates, `photos` and `mainPhotoId` for FE-08, with `imageUrl` set to the main photo.
 - Reject edits outside the allowed lifecycle with 409. Publish only after validating required terms, ready lots and times; publish the auction and its lots atomically.
 - Published terms are immutable in this UI. If another tool changes them, invalidate previous approval and require acceptance of the new version.
 - Require reasons when rejecting or revoking a registration. Validate that each registration belongs to the auction in the path.
 - Audit publication, terms and registration decisions with the acting staff account and time.
 
 Frontend consumers: `/catalogue`, `/management` and `/management/auctions/:id`. The lot editor has no image-upload workflow; optional public `imageUrl` display is supported. Image upload and media-service integration need a separate agreed UI/API contract if required.
+
+FE-06 adds that image-upload workflow to the lot editor, using `POST /catalogue/photos` and the photo rules above.
 
 ## 4. Approved-bid submission
 

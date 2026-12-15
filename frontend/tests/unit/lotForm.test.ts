@@ -1,45 +1,120 @@
 import { expect, it } from 'vitest';
 import { lotErrors, lotInput, localDateTime } from '../../src/utils/lotForm';
-function validForm() {
+import type { CatalogueLot, ManagedAuction } from '../../src/types/access';
+const auction = {
+  id: 'a1',
+  startsAt: '2027-01-15T10:00:00Z',
+  endsAt: '2027-01-15T20:00:00Z',
+} as ManagedAuction;
+const otherLot = { id: 'l2', auctionId: 'a1', lotNumber: 2 } as CatalogueLot;
+function validForm(values: Record<string, string> = {}) {
   const form = new FormData();
   Object.entries({
     auctionId: ' a1 ',
     lotNumber: '1',
     title: ' Watch ',
     description: ' Description ',
+    conditionReport: ' Small scratch ',
     startingPrice: '100.50',
+    estimateLow: '150',
+    estimateHigh: '250',
+    reservePrice: '',
     closesAt: '2027-01-15T19:00',
     status: 'ready',
+    ...values,
   }).forEach(([key, value]) => form.set(key, value));
   return form;
 }
+const noErrors = (errors: Record<string, string | undefined>) =>
+  Object.values(errors).every((error) => !error);
 it('converts prepared lot values and local closing time into the API format', () => {
   const form = validForm();
-  expect(Object.values(lotErrors(form)).every((error) => !error)).toBe(true);
-  expect(lotInput(form)).toEqual({
+  const context = { photoIds: ['p2', 'p1'], mainPhotoId: 'p1' };
+  expect(noErrors(lotErrors(form, context))).toBe(true);
+  expect(lotInput(form, context)).toEqual({
     auctionId: 'a1',
     lotNumber: 1,
     title: 'Watch',
     description: 'Description',
+    conditionReport: 'Small scratch',
     startingPrice: 100.5,
+    estimateLow: 150,
+    estimateHigh: 250,
+    reservePrice: null,
     closesAt: new Date('2027-01-15T19:00').toISOString(),
     status: 'ready',
+    photoIds: ['p2', 'p1'],
+    mainPhotoId: 'p1',
   });
+  expect(lotInput(validForm({ reservePrice: '120' })).reservePrice).toBe(120);
   expect(localDateTime(lotInput(form).closesAt)).toBe('2027-01-15T19:00');
   expect(localDateTime()).toBe('');
 });
-it('rejects invalid numbers and dates before serialization', () => {
+it('rejects missing fields, invalid numbers and dates before serialization', () => {
   const form = new FormData();
-  expect(Object.values(lotErrors(form)).every(Boolean)).toBe(true);
-  form.set('lotNumber', '1.5');
-  form.set('startingPrice', 'Infinity');
-  form.set('closesAt', 'invalid');
-  expect(lotErrors(form)).toMatchObject({
+  const errors = lotErrors(form);
+  expect(errors.reservePrice).toBeUndefined();
+  expect(errors.photos).toBeUndefined();
+  const { reservePrice, photos, ...required } = errors;
+  expect([reservePrice, photos]).toEqual([undefined, undefined]);
+  expect(Object.values(required).every(Boolean)).toBe(true);
+  expect(
+    lotErrors(
+      validForm({
+        lotNumber: '1.5',
+        startingPrice: 'Infinity',
+        estimateLow: '1.234',
+        reservePrice: '-1',
+        closesAt: 'invalid',
+      }),
+    ),
+  ).toMatchObject({
     lotNumber: expect.any(String),
     startingPrice: expect.any(String),
+    estimateLow: expect.any(String),
+    reservePrice: expect.any(String),
     closesAt: expect.any(String),
   });
-  const valid = validForm();
-  valid.set('status', 'draft');
-  expect(lotInput(valid).status).toBe('draft');
+  expect(lotInput(validForm({ status: 'draft' })).status).toBe('draft');
+});
+it('checks estimates, the reserve, lot numbers and the auction schedule', () => {
+  const context = { auctions: [auction], lots: [otherLot], photoIds: ['p1'] };
+  expect(
+    lotErrors(
+      validForm({
+        lotNumber: '2',
+        estimateLow: '300',
+        reservePrice: '50',
+        closesAt: '2027-01-16T10:00',
+      }),
+      context,
+    ),
+  ).toMatchObject({
+    lotNumber: 'Lot 2 is already used in this auction.',
+    estimateLow: 'The lower estimate cannot be higher than the upper estimate.',
+    reservePrice: 'The reserve cannot be lower than the starting price.',
+    closesAt: expect.stringMatching(/^Choose a closing time between /),
+  });
+  // Editing lot l2 itself may keep its number; equal estimates are fine.
+  expect(
+    noErrors(
+      lotErrors(validForm({ lotNumber: '2', estimateLow: '250' }), {
+        ...context,
+        lotId: 'l2',
+      }),
+    ),
+  ).toBe(true);
+  expect(
+    lotErrors(validForm({ startingPrice: 'x', reservePrice: '50' }), context)
+      .reservePrice,
+  ).toBeUndefined();
+});
+it('needs a photo to mark a lot ready and waits for running uploads', () => {
+  expect(lotErrors(validForm()).photos).toBe(
+    'Add at least one photo before marking the lot ready.',
+  );
+  expect(lotErrors(validForm({ status: 'draft' })).photos).toBeUndefined();
+  expect(
+    lotErrors(validForm(), { photoIds: ['p1'], uploading: true }).photos,
+  ).toBe('Wait until the photos have finished uploading.');
 });
