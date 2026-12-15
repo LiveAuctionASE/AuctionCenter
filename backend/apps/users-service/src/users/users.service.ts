@@ -26,7 +26,11 @@ export class UsersService {
     private readonly database: DatabaseService,
   ) {}
 
-  async registerBidder(name: string, email: string, password: string): Promise<AuthUser> {
+  async registerBidder(
+    name: string,
+    email: string,
+    password: string,
+  ): Promise<AuthUser> {
     const passwordHash = await this.passwords.hash(password);
     return this.users.create({
       name: normalizeName(name),
@@ -41,11 +45,19 @@ export class UsersService {
     const record = await this.users.findByEmail(email);
     if (!record) {
       await this.passwords.verifyMissing(password);
-      throw new ApiException(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
+      throw new ApiException(
+        401,
+        'INVALID_CREDENTIALS',
+        'Invalid email or password',
+      );
     }
     const matches = await this.passwords.verify(password, record.passwordHash);
     if (!matches) {
-      throw new ApiException(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
+      throw new ApiException(
+        401,
+        'INVALID_CREDENTIALS',
+        'Invalid email or password',
+      );
     }
     if (record.status !== 'active') {
       throw new ApiException(401, 'ACCOUNT_DISABLED', 'Account is disabled');
@@ -65,19 +77,35 @@ export class UsersService {
   ): Promise<AuthUser> {
     const record = await this.users.findByIdWithPassword(userId);
     if (!record) {
-      throw new ApiException(401, 'UNAUTHENTICATED', 'Authentication is required');
+      throw new ApiException(
+        401,
+        'UNAUTHENTICATED',
+        'Authentication is required',
+      );
     }
     const current = record;
-    const matches = await this.passwords.verify(input.currentPassword, record.passwordHash);
+    const matches = await this.passwords.verify(
+      input.currentPassword,
+      record.passwordHash,
+    );
     if (!matches) {
-      throw new ApiException(403, 'CURRENT_PASSWORD_INVALID', 'Current password is incorrect');
+      throw new ApiException(
+        403,
+        'CURRENT_PASSWORD_INVALID',
+        'Current password is incorrect',
+      );
     }
 
     const name = normalizeName(input.name);
     const email = normalizeEmail(input.email);
     const emailChanged = email !== current.email;
     return this.database.transaction(async (client) => {
-      const updated = await this.users.updateProfile(userId, name, email, client);
+      const updated = await this.users.updateProfile(
+        userId,
+        name,
+        email,
+        client,
+      );
       if (emailChanged) {
         await this.recovery.invalidateAll(userId, client);
       }
@@ -92,11 +120,22 @@ export class UsersService {
   ): Promise<void> {
     const record = await this.users.findByIdWithPassword(userId);
     if (!record) {
-      throw new ApiException(401, 'UNAUTHENTICATED', 'Authentication is required');
+      throw new ApiException(
+        401,
+        'UNAUTHENTICATED',
+        'Authentication is required',
+      );
     }
-    const matches = await this.passwords.verify(currentPassword, record.passwordHash);
+    const matches = await this.passwords.verify(
+      currentPassword,
+      record.passwordHash,
+    );
     if (!matches) {
-      throw new ApiException(403, 'CURRENT_PASSWORD_INVALID', 'Current password is incorrect');
+      throw new ApiException(
+        403,
+        'CURRENT_PASSWORD_INVALID',
+        'Current password is incorrect',
+      );
     }
     const passwordHash = await this.passwords.hash(nextPassword);
     await this.database.transaction(async (client) => {
@@ -106,7 +145,11 @@ export class UsersService {
     });
   }
 
-  async listAccounts(search: string | undefined, page: number, limit: number): Promise<AuthUser[]> {
+  async listAccounts(
+    search: string | undefined,
+    page: number,
+    limit: number,
+  ): Promise<AuthUser[]> {
     return this.users.list(search, page, limit);
   }
 
@@ -121,10 +164,12 @@ export class UsersService {
       if (!locked) {
         throw new ApiException(404, 'USER_NOT_FOUND', 'Account was not found');
       }
-      const willRemainActiveAdmin = status === 'active' && uniqueRoles.includes('admin');
+      const willRemainActiveAdmin =
+        status === 'active' && uniqueRoles.includes('admin');
       assertLastAdminPreserved({
         currentlyActiveAdmin:
-          locked.user.status === 'active' && locked.user.roles.includes('admin'),
+          locked.user.status === 'active' &&
+          locked.user.roles.includes('admin'),
         willRemainActiveAdmin,
         otherActiveAdminCount: locked.otherActiveAdminCount,
       });
@@ -144,7 +189,8 @@ export class UsersService {
   async bootstrapAdmin(): Promise<void> {
     const email = process.env.BOOTSTRAP_ADMIN_EMAIL?.trim();
     const password = process.env.BOOTSTRAP_ADMIN_PASSWORD ?? '';
-    const name = process.env.BOOTSTRAP_ADMIN_NAME?.trim() || 'LiveBid Administrator';
+    const name =
+      process.env.BOOTSTRAP_ADMIN_NAME?.trim() || 'LiveBid Administrator';
     const existing = await this.users.countActiveAdmins();
     if (!email || !password) {
       if (existing === 0) {

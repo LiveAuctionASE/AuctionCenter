@@ -30,6 +30,13 @@ export class InternalAuthMiddleware implements NestMiddleware {
 
 function isOpenPath(request: Request): boolean {
   if (request.method !== 'GET' && request.method !== 'HEAD') return false;
-  const candidates = [request.path, request.baseUrl, request.originalUrl, request.url];
-  return candidates.some((value) => typeof value === 'string' && OPEN_PATH.test(value.split('?')[0]));
+  const candidates = [
+    request.path,
+    request.baseUrl,
+    request.originalUrl,
+    request.url,
+  ];
+  return candidates.some(
+    (value) => typeof value === 'string' && OPEN_PATH.test(value.split('?')[0]),
+  );
 }

@@ -38,7 +38,11 @@ export class UsersProxyService {
   private async assertActiveSession(request: Request): Promise<void> {
     const token = extractAccessToken(request);
     if (!token) {
-      throw new ApiException(401, 'UNAUTHENTICATED', 'Authentication is required');
+      throw new ApiException(
+        401,
+        'UNAUTHENTICATED',
+        'Authentication is required',
+      );
     }
     this.jwt.verify(token);
     const validation = await this.send(request, '/internal/sessions/validate', {
@@ -103,7 +107,11 @@ export class UsersProxyService {
         `Users service request failed (${method} ${upstreamPath})`,
         error instanceof Error ? error.name : undefined,
       );
-      throw new ApiException(503, 'SERVICE_UNAVAILABLE', 'Users service is unavailable');
+      throw new ApiException(
+        503,
+        'SERVICE_UNAVAILABLE',
+        'Users service is unavailable',
+      );
     }
 
     const text = await upstream.text();
@@ -112,14 +120,23 @@ export class UsersProxyService {
       try {
         parsed = JSON.parse(text) as unknown;
       } catch {
-        this.logger.error(`Users service returned a non-JSON response for ${upstreamPath}`);
-        throw new ApiException(502, 'BAD_GATEWAY', 'Users service returned an unexpected response');
+        this.logger.error(
+          `Users service returned a non-JSON response for ${upstreamPath}`,
+        );
+        throw new ApiException(
+          502,
+          'BAD_GATEWAY',
+          'Users service returned an unexpected response',
+        );
       }
     }
     return {
       status: upstream.status,
       body: parsed,
-      cookies: typeof upstream.headers.getSetCookie === 'function' ? upstream.headers.getSetCookie() : [],
+      cookies:
+        typeof upstream.headers.getSetCookie === 'function'
+          ? upstream.headers.getSetCookie()
+          : [],
     };
   }
 }
@@ -137,14 +154,24 @@ function copyHeader(headers: Headers, request: Request, name: string): void {
 }
 
 function readCode(body: unknown): string | undefined {
-  if (typeof body === 'object' && body && 'code' in body && typeof body.code === 'string') {
+  if (
+    typeof body === 'object' &&
+    body &&
+    'code' in body &&
+    typeof body.code === 'string'
+  ) {
     return body.code;
   }
   return undefined;
 }
 
 function readMessage(body: unknown): string | undefined {
-  if (typeof body === 'object' && body && 'message' in body && typeof body.message === 'string') {
+  if (
+    typeof body === 'object' &&
+    body &&
+    'message' in body &&
+    typeof body.message === 'string'
+  ) {
     return body.message;
   }
   return undefined;

@@ -3,7 +3,11 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ApiExceptionFilter } from './common/api-exception.filter';
-import { AccountGatewayController, AdminGatewayController, AuthGatewayController } from './auth/auth-gateway.controller';
+import {
+  AccountGatewayController,
+  AdminGatewayController,
+  AuthGatewayController,
+} from './auth/auth-gateway.controller';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { UsersProxyService } from './proxy/users-proxy.service';

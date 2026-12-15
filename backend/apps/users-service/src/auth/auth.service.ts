@@ -9,7 +9,10 @@ import { AuthConfig } from '../security/auth.config';
 import { JwtTokenService } from '../security/jwt-token.service';
 import { PasswordService } from '../security/password.service';
 import { RateLimitService } from '../security/rate-limit.service';
-import { SessionsService, type IssuedSession } from '../sessions/sessions.service';
+import {
+  SessionsService,
+  type IssuedSession,
+} from '../sessions/sessions.service';
 import { UsersRepository } from '../users/users.repository';
 import { UsersService } from '../users/users.service';
 import { MailerService } from './mailer.service';
@@ -54,14 +57,18 @@ export class AuthService {
     if (input.accessToken) {
       try {
         const claims = this.jwt.verify(input.accessToken);
-        const session = await this.sessions.validateSession(claims.sub, claims.sessionId);
+        const session = await this.sessions.validateSession(
+          claims.sub,
+          claims.sessionId,
+        );
         return {
           user: session.user,
           csrfToken: session.csrfToken,
           setGuestCookie: false,
         };
       } catch (error) {
-        if (!(error instanceof ApiException) || error.getStatus() !== 401) throw error;
+        if (!(error instanceof ApiException) || error.getStatus() !== 401)
+          throw error;
       }
     }
 
@@ -76,7 +83,8 @@ export class AuthService {
           setGuestCookie: false,
         };
       } catch (error) {
-        if (!(error instanceof ApiException) || error.getStatus() !== 401) throw error;
+        if (!(error instanceof ApiException) || error.getStatus() !== 401)
+          throw error;
       }
     }
 
@@ -99,7 +107,12 @@ export class AuthService {
     return this.issueLogin(user, meta);
   }
 
-  async login(email: string, password: string, meta: RequestMeta, ip: string): Promise<IssuedLogin> {
+  async login(
+    email: string,
+    password: string,
+    meta: RequestMeta,
+    ip: string,
+  ): Promise<IssuedLogin> {
     this.rateLimit.consume(
       `login:${ip}`,
       this.config.loginRateLimit,
@@ -112,7 +125,11 @@ export class AuthService {
   async logout(accessToken?: string, refreshToken?: string): Promise<void> {
     const session = await this.identifySession(accessToken, refreshToken);
     if (!session) {
-      throw new ApiException(401, 'UNAUTHENTICATED', 'Authentication is required');
+      throw new ApiException(
+        401,
+        'UNAUTHENTICATED',
+        'Authentication is required',
+      );
     }
     await this.sessions.revokeSession(session.sessionId, session.userId);
   }
@@ -145,11 +162,19 @@ export class AuthService {
       sha256(randomToken());
       return;
     }
-    await this.recovery.replaceOutstanding(record.id, tokenHash, this.config.resetTtlMs);
+    await this.recovery.replaceOutstanding(
+      record.id,
+      tokenHash,
+      this.config.resetTtlMs,
+    );
     await this.mailer.sendPasswordReset(record.email, rawToken);
   }
 
-  async resetPassword(token: string, password: string, ip: string): Promise<void> {
+  async resetPassword(
+    token: string,
+    password: string,
+    ip: string,
+  ): Promise<void> {
     this.rateLimit.consume(
       `reset:${ip}`,
       this.config.resetRateLimit,
@@ -166,17 +191,29 @@ export class AuthService {
       return true;
     });
     if (!consumed) {
-      throw new ApiException(400, 'INVALID_RECOVERY_TOKEN', 'Recovery token is invalid or has expired');
+      throw new ApiException(
+        400,
+        'INVALID_RECOVERY_TOKEN',
+        'Recovery token is invalid or has expired',
+      );
     }
   }
 
-  async validateAccessToken(accessToken: string): Promise<{ user: AuthUser; sessionId: string }> {
+  async validateAccessToken(
+    accessToken: string,
+  ): Promise<{ user: AuthUser; sessionId: string }> {
     const claims = this.jwt.verify(accessToken);
-    const session = await this.sessions.validateSession(claims.sub, claims.sessionId);
+    const session = await this.sessions.validateSession(
+      claims.sub,
+      claims.sessionId,
+    );
     return { user: session.user, sessionId: session.sessionId };
   }
 
-  private async issueLogin(user: AuthUser, meta: RequestMeta): Promise<IssuedLogin> {
+  private async issueLogin(
+    user: AuthUser,
+    meta: RequestMeta,
+  ): Promise<IssuedLogin> {
     const issued: IssuedSession = await this.sessions.createSession(user, {
       deviceName: meta.deviceName,
       userAgent: meta.userAgent,

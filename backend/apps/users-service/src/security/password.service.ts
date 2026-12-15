@@ -1,5 +1,9 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
-import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
+import {
+  randomBytes,
+  scrypt as scryptCallback,
+  timingSafeEqual,
+} from 'node:crypto';
 import { promisify } from 'node:util';
 import { ApiException } from '../common/api.exception';
 import { passwordPolicyError } from '../domain/password-policy';
@@ -52,14 +56,26 @@ export class PasswordService implements OnModuleInit {
     const cost = Number(parts[1]);
     const r = Number(parts[2]);
     const p = Number(parts[3]);
-    if (!Number.isInteger(cost) || cost < 2 || !Number.isInteger(r) || !Number.isInteger(p)) {
+    if (
+      !Number.isInteger(cost) ||
+      cost < 2 ||
+      !Number.isInteger(r) ||
+      !Number.isInteger(p)
+    ) {
       await this.spendDummy(password);
       return false;
     }
 
     const salt = Buffer.from(parts[4], 'base64url');
     const expected = Buffer.from(parts[5], 'base64url');
-    const derived = await this.derive(password, salt, expected.length, cost, r, p);
+    const derived = await this.derive(
+      password,
+      salt,
+      expected.length,
+      cost,
+      r,
+      p,
+    );
     if (derived.length !== expected.length) return false;
     return timingSafeEqual(derived, expected);
   }
@@ -80,7 +96,10 @@ export class PasswordService implements OnModuleInit {
     await this.verifyEncoded(password, this.dummyHash);
   }
 
-  private async verifyEncoded(password: string, encoded: string): Promise<boolean> {
+  private async verifyEncoded(
+    password: string,
+    encoded: string,
+  ): Promise<boolean> {
     const parts = encoded.split('$');
     const salt = Buffer.from(parts[4], 'base64url');
     const expected = Buffer.from(parts[5], 'base64url');
@@ -97,7 +116,14 @@ export class PasswordService implements OnModuleInit {
 
   private async hashRaw(password: string, cost: number): Promise<string> {
     const salt = randomBytes(16);
-    const derived = await this.derive(password, salt, KEY_LENGTH, cost, SCRYPT_R, SCRYPT_P);
+    const derived = await this.derive(
+      password,
+      salt,
+      KEY_LENGTH,
+      cost,
+      SCRYPT_R,
+      SCRYPT_P,
+    );
     return [
       'scrypt',
       String(cost),

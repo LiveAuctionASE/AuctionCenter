@@ -55,7 +55,9 @@ describe('JwtTokenService', () => {
       createService().verify(token);
     } catch (error) {
       expect(error).toBeInstanceOf(ApiException);
-      expect((error as ApiException).getResponse()).toMatchObject({ code: 'TOKEN_EXPIRED' });
+      expect((error as ApiException).getResponse()).toMatchObject({
+        code: 'TOKEN_EXPIRED',
+      });
     }
   });
 
@@ -66,14 +68,22 @@ describe('JwtTokenService', () => {
       'another-secret-another-secret-32',
       { issuer: 'livebid-auth', audience: 'livebid-api' },
     );
-    const wrongIssuer = jwt.sign({ sub: userId, sessionId, jti: randomUUID() }, secret, {
-      issuer: 'other',
-      audience: 'livebid-api',
-    });
-    const wrongAudience = jwt.sign({ sub: userId, sessionId, jti: randomUUID() }, secret, {
-      issuer: 'livebid-auth',
-      audience: 'other',
-    });
+    const wrongIssuer = jwt.sign(
+      { sub: userId, sessionId, jti: randomUUID() },
+      secret,
+      {
+        issuer: 'other',
+        audience: 'livebid-api',
+      },
+    );
+    const wrongAudience = jwt.sign(
+      { sub: userId, sessionId, jti: randomUUID() },
+      secret,
+      {
+        issuer: 'livebid-auth',
+        audience: 'other',
+      },
+    );
     for (const token of [wrongSecret, wrongIssuer, wrongAudience]) {
       expect(() => service.verify(token)).toThrow(ApiException);
     }
@@ -88,7 +98,9 @@ describe('JwtTokenService', () => {
       createService().verify(token);
       throw new Error('expected rejection');
     } catch (error) {
-      expect((error as ApiException).getResponse()).toMatchObject({ code: 'INVALID_TOKEN' });
+      expect((error as ApiException).getResponse()).toMatchObject({
+        code: 'INVALID_TOKEN',
+      });
     }
   });
 });

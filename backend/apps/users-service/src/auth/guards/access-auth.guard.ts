@@ -27,10 +27,17 @@ export class AccessAuthGuard implements CanActivate {
     }>();
     const token = extractAccessToken(request);
     if (!token) {
-      throw new ApiException(401, 'UNAUTHENTICATED', 'Authentication is required');
+      throw new ApiException(
+        401,
+        'UNAUTHENTICATED',
+        'Authentication is required',
+      );
     }
     const claims = this.jwt.verify(token);
-    const session = await this.sessions.validateSession(claims.sub, claims.sessionId);
+    const session = await this.sessions.validateSession(
+      claims.sub,
+      claims.sessionId,
+    );
     request.principal = {
       user: session.user,
       sessionId: session.sessionId,

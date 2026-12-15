@@ -9,9 +9,11 @@ export type RequestMeta = {
 
 export function requestMeta(request: Request): RequestMeta {
   const forwarded = request.header('x-forwarded-for');
-  const ipAddress = (forwarded?.split(',')[0] ?? request.ip ?? '').trim() || null;
+  const ipAddress =
+    (forwarded?.split(',')[0] ?? request.ip ?? '').trim() || null;
   const userAgent = request.header('user-agent')?.slice(0, 512) ?? null;
-  const deviceName = request.header('x-device-name')?.trim().slice(0, 200) || null;
+  const deviceName =
+    request.header('x-device-name')?.trim().slice(0, 200) || null;
   return {
     ipAddress: ipAddress?.slice(0, 64) ?? null,
     userAgent,

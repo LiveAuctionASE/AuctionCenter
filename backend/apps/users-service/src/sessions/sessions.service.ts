@@ -33,7 +33,11 @@ export class SessionsService {
 
   async createSession(
     user: AuthUser,
-    meta: { deviceName: string | null; userAgent: string | null; ipAddress: string | null },
+    meta: {
+      deviceName: string | null;
+      userAgent: string | null;
+      ipAddress: string | null;
+    },
   ): Promise<IssuedSession> {
     const sessionId = randomUUID();
     const secret = randomToken();
@@ -56,7 +60,10 @@ export class SessionsService {
     };
   }
 
-  async validateSession(userId: string, sessionId: string): Promise<ValidatedSession> {
+  async validateSession(
+    userId: string,
+    sessionId: string,
+  ): Promise<ValidatedSession> {
     if (!isUuid(userId) || !isUuid(sessionId)) {
       throw new ApiException(401, 'SESSION_NOT_FOUND', 'Session is not active');
     }
@@ -73,11 +80,18 @@ export class SessionsService {
     };
   }
 
-  async revokeSession(sessionId: string, userId: string, client?: Queryable): Promise<void> {
+  async revokeSession(
+    sessionId: string,
+    userId: string,
+    client?: Queryable,
+  ): Promise<void> {
     await this.sessions.revoke(sessionId, userId, client);
   }
 
-  async revokeAllUserSessions(userId: string, client?: Queryable): Promise<void> {
+  async revokeAllUserSessions(
+    userId: string,
+    client?: Queryable,
+  ): Promise<void> {
     await this.sessions.revokeAll(userId, client);
   }
 
@@ -97,14 +111,21 @@ export class SessionsService {
     await this.sessions.revoke(sessionId, session.userId);
   }
 
-  async listOwnSessions(userId: string, currentSessionId: string): Promise<SessionSummary[]> {
+  async listOwnSessions(
+    userId: string,
+    currentSessionId: string,
+  ): Promise<SessionSummary[]> {
     return this.sessions.listActive(userId, currentSessionId);
   }
 
   async rotateRefresh(refreshToken: string): Promise<IssuedSession> {
     const parsed = parseRefreshToken(refreshToken);
     if (!parsed) {
-      throw new ApiException(401, 'INVALID_REFRESH_TOKEN', 'Refresh token is invalid');
+      throw new ApiException(
+        401,
+        'INVALID_REFRESH_TOKEN',
+        'Refresh token is invalid',
+      );
     }
 
     const nextSecret = randomToken();
@@ -126,7 +147,11 @@ export class SessionsService {
         await this.sessions.revoke(existing.id, existing.userId);
         throw new ApiException(401, 'REFRESH_REUSED', 'Session is not active');
       }
-      throw new ApiException(401, 'INVALID_REFRESH_TOKEN', 'Refresh token is invalid');
+      throw new ApiException(
+        401,
+        'INVALID_REFRESH_TOKEN',
+        'Refresh token is invalid',
+      );
     }
 
     const session = await this.sessions.findForUser(parsed.sessionId, userId);
@@ -145,7 +170,9 @@ export class SessionsService {
     };
   }
 
-  async ensureGuest(existingId: string | null): Promise<{ id: string; csrfToken: string; created: boolean }> {
+  async ensureGuest(
+    existingId: string | null,
+  ): Promise<{ id: string; csrfToken: string; created: boolean }> {
     if (existingId && isUuid(existingId)) {
       const guest = await this.sessions.findActiveGuest(existingId);
       if (guest) return { ...guest, created: false };
@@ -163,22 +190,35 @@ export class SessionsService {
     if (!parsed) return null;
     const session = await this.sessions.findById(parsed.sessionId);
     if (!session?.refreshTokenHash) return null;
-    if (!safeEqual(session.refreshTokenHash, sha256(parsed.secret))) return null;
+    if (!safeEqual(session.refreshTokenHash, sha256(parsed.secret)))
+      return null;
     return { userId: session.userId, sessionId: session.id };
   }
 
-  async csrfMatchesRefresh(refreshToken: string, presented: string): Promise<boolean> {
+  async csrfMatchesRefresh(
+    refreshToken: string,
+    presented: string,
+  ): Promise<boolean> {
     const parsed = parseRefreshToken(refreshToken);
     if (!parsed) return false;
     const session = await this.sessions.findById(parsed.sessionId);
-    if (!session?.refreshTokenHash || !session.isActive || session.revokedAt || session.isExpired) {
+    if (
+      !session?.refreshTokenHash ||
+      !session.isActive ||
+      session.revokedAt ||
+      session.isExpired
+    ) {
       return false;
     }
-    if (!safeEqual(session.refreshTokenHash, sha256(parsed.secret))) return false;
+    if (!safeEqual(session.refreshTokenHash, sha256(parsed.secret)))
+      return false;
     return safeEqual(session.csrfToken, presented);
   }
 
-  async csrfForGuest(guestId: string | undefined, presented: string): Promise<boolean> {
+  async csrfForGuest(
+    guestId: string | undefined,
+    presented: string,
+  ): Promise<boolean> {
     if (!guestId || !isUuid(guestId)) return false;
     const guest = await this.sessions.findActiveGuest(guestId);
     if (!guest) return false;
@@ -193,7 +233,11 @@ export class SessionsService {
 
   private assertUsable(session: SessionRecord): void {
     if (!session.isActive || session.revokedAt) {
-      throw new ApiException(401, 'SESSION_REVOKED', 'Session has been revoked');
+      throw new ApiException(
+        401,
+        'SESSION_REVOKED',
+        'Session has been revoked',
+      );
     }
     if (session.isExpired) {
       throw new ApiException(401, 'SESSION_EXPIRED', 'Session has expired');
@@ -204,7 +248,9 @@ export class SessionsService {
   }
 }
 
-function parseRefreshToken(token: string): { sessionId: string; secret: string } | null {
+function parseRefreshToken(
+  token: string,
+): { sessionId: string; secret: string } | null {
   const separator = token.indexOf('.');
   if (separator <= 0) return null;
   const sessionId = token.slice(0, separator);

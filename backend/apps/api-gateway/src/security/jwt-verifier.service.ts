@@ -39,7 +39,11 @@ export class JwtVerifierService {
     } catch (error) {
       if (error instanceof ApiException) throw error;
       if (error instanceof Error && error.name === 'TokenExpiredError') {
-        throw new ApiException(401, 'TOKEN_EXPIRED', 'Access token has expired');
+        throw new ApiException(
+          401,
+          'TOKEN_EXPIRED',
+          'Access token has expired',
+        );
       }
       throw new ApiException(401, 'INVALID_TOKEN', 'Access token is invalid');
     }

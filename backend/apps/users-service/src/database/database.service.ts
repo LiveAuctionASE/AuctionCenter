@@ -5,7 +5,12 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Pool, type PoolClient, type QueryResult, type QueryResultRow } from 'pg';
+import {
+  Pool,
+  type PoolClient,
+  type QueryResult,
+  type QueryResultRow,
+} from 'pg';
 import { MIGRATIONS } from './migrations';
 
 export type Queryable = {
@@ -16,7 +21,9 @@ export type Queryable = {
 };
 
 @Injectable()
-export class DatabaseService implements OnModuleInit, OnModuleDestroy, Queryable {
+export class DatabaseService
+  implements OnModuleInit, OnModuleDestroy, Queryable
+{
   private readonly logger = new Logger(DatabaseService.name);
   private readonly pool: Pool;
 
