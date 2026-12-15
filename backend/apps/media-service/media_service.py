@@ -1,0 +1,38 @@
+from shutil import copyfileobj
+from uuid import uuid4
+
+
+def upload_file(
+    stream,
+    filename,
+    content_type,
+    storage_dir,
+    persist_metadata,
+):
+    storage_dir.mkdir(parents=True, exist_ok=True)
+
+    file_id = uuid4()
+    file_path = storage_dir / str(file_id)
+    created = False
+
+    try:
+        with file_path.open("xb") as buffer:
+            created = True
+            copyfileobj(stream, buffer)
+
+        persist_metadata(
+            file_id=file_id,
+            original_filename=filename,
+            storage_path=str(file_id),
+            content_type=content_type,
+            size_bytes=file_path.stat().st_size,
+        )
+    except Exception:
+        if created:
+            file_path.unlink(missing_ok=True)
+        raise
+
+    return {
+        "id": str(file_id),
+        "filename": filename,
+    }

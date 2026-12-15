@@ -1,13 +1,15 @@
 from fastapi.testclient import TestClient
 
 import main
-from main import app
 
-client = TestClient(app)
+client = TestClient(main.app)
 
 
 def test_upload_file(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "STORAGE_DIR", tmp_path)
+    monkeypatch.setattr(
+        main, "persist_metadata", lambda **metadata: None
+    )
 
     response = client.post(
         "/api/media/upload",
