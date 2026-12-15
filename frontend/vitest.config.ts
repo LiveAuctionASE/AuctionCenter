@@ -10,16 +10,20 @@ export default defineConfig({
       include: ['src/**/*.{ts,tsx}'],
       exclude: ['src/**/*.d.ts'],
       reporter: ['text', 'html', 'lcov'],
-      // Report every source file. Start enforcement with the existing form rules;
-      // browser acceptance tests exercise the UI separately from unit coverage.
-      thresholds: {
-        'src/utils/validation.ts': {
-          lines: 80,
-          statements: 80,
-          functions: 80,
-          branches: 80,
-        },
-      },
+      // Browser coverage is separate; enforce the tested access/transport rules.
+      thresholds: Object.fromEntries(
+        [
+          'src/utils/validation.ts',
+          'src/utils/access.ts',
+          'src/utils/bidding.ts',
+          'src/utils/lotForm.ts',
+          'src/services/apiClient.ts',
+          'src/services/authService.ts',
+        ].map((path) => [
+          path,
+          { lines: 80, statements: 80, functions: 80, branches: 80 },
+        ]),
+      ),
     },
   },
 });

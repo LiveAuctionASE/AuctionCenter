@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react';
+import { useAuth } from '../hooks/useAuth';
+import { clearCsrfToken } from '../services/apiClient';
 import { Link, useSearchParams } from 'react-router';
 import { Button } from '../components/atoms/Button';
 import { PageHeading } from '../components/atoms/PageHeading';
@@ -17,6 +19,7 @@ type Status = 'idle' | 'submitting' | 'done' | 'invalid-link' | 'failed';
 
 // Opened from the link in the reset email: /reset-password?token=...
 export function ResetPasswordPage() {
+  const { refresh } = useAuth();
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
   const [errors, setErrors] = useState<ResetErrors>({});
@@ -44,6 +47,8 @@ export function ResetPasswordPage() {
     setStatus('submitting');
     try {
       await resetPassword({ token, password });
+      clearCsrfToken();
+      await refresh();
       setStatus('done');
     } catch (error) {
       setStatus(

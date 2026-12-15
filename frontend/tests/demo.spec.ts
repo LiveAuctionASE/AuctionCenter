@@ -1,0 +1,290 @@
+import { test, expect, type Page } from '@playwright/test';
+// No page.route mocks here: these tests exercise the actual browser demo adapter.
+async function switchAccount(page: Page, role: string) {
+  await page
+    .getByLabel('Demo account', { exact: true })
+    .selectOption(`demo-${role}`);
+  await page
+    .getByRole('button', { name: 'Use demo account', exact: true })
+    .click();
+  await expect(
+    page.getByRole('navigation', { name: 'Main navigation' }),
+  ).toContainText(`Signed in as Demo ${role}`);
+}
+async function fillLogin(page: Page, email: string, password: string) {
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+}
+async function resetForm(page: Page, password = 'Changed123!') {
+  await page.getByLabel('New password', { exact: true }).fill(password);
+  await page.getByLabel('Confirm new password').fill(password);
+  await page
+    .getByRole('button', { name: 'Reset password', exact: true })
+    .click();
+}
+async function openOutbox(page: Page) {
+  await page
+    .getByText('Demo tools and recovery outbox', { exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'Demo recovery outbox' }),
+  ).toBeVisible();
+}
+
+test('website registration, login, account editing and password changes work without network API requests', async ({
+  page,
+}) => {
+  const apiRequests: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes(':3000/api')) apiRequests.push(request.url());
+  });
+  await page.goto('/register');
+  await expect(
+    page.getByText('Demo mode — no backend required', { exact: true }),
+  ).toBeVisible();
+  await page.getByLabel('Full name').fill('Website Tester');
+  await page.getByLabel('Email', { exact: true }).fill('tester@example.com');
+  await page.getByLabel('Password', { exact: true }).fill('Example123!');
+  await page.getByLabel('Confirm password').fill('Example123!');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByText('Signed in as Website Tester')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Signed in as Website Tester')).toBeVisible();
+  await page.getByRole('button', { name: 'Log out', exact: true }).click();
+  await page.goto('/login');
+  await fillLogin(page, 'tester@example.com', 'incorrect');
+  await expect(page.getByRole('alert')).toContainText(
+    'Email or password is incorrect.',
+  );
+  await fillLogin(page, 'tester@example.com', 'Example123!');
+  await page.goto('/account');
+  const profile = page.getByRole('form', {
+    name: 'Account details',
+    exact: true,
+  });
+  await profile.getByLabel('Full name').fill('Updated Tester');
+  await profile.getByLabel('Current password').fill('Example123!');
+  await profile.getByRole('button', { name: 'Save account' }).click();
+  await expect(profile.getByRole('status')).toContainText('Account updated');
+  await page.reload();
+  await expect(page.getByLabel('Full name')).toHaveValue('Updated Tester');
+  const password = page.getByRole('form', {
+    name: 'Change password',
+    exact: true,
+  });
+  await password.getByLabel('Current password').fill('Example123!');
+  await password
+    .getByLabel('New password', { exact: true })
+    .fill('Updated123!');
+  await password.getByLabel('Confirm new password').fill('Updated123!');
+  await password.getByRole('button', { name: 'Change password' }).click();
+  await expect(page).toHaveURL(/login\?passwordChanged=1$/);
+  await fillLogin(page, 'tester@example.com', 'Example123!');
+  await expect(page.getByRole('alert')).toContainText(
+    'Email or password is incorrect.',
+  );
+  await fillLogin(page, 'tester@example.com', 'Updated123!');
+  await expect(page.getByText('Signed in as Updated Tester')).toBeVisible();
+  const saved = await page.evaluate("localStorage.getItem('livebid.demo.v1')");
+  expect(saved).not.toContain('Example123!');
+  expect(saved).not.toContain('Updated123!');
+  expect(apiRequests).toEqual([]);
+});
+
+test('website role switching supports approval, auction isolation, bidding, revocation and disputes', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await switchAccount(page, 'bidder');
+  await page.goto('/auctions/a1/lots/l1');
+  await page
+    .getByRole('checkbox', { name: 'I accept this auction’s terms' })
+    .check();
+  await page.getByRole('button', { name: 'Request approval' }).click();
+  await expect(page.getByText('pending', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Place bid' })).toBeDisabled();
+  await switchAccount(page, 'auction-manager');
+  await page.goto('/management/auctions/a1');
+  await page
+    .getByRole('form', { name: 'Review bidder@demo.test' })
+    .getByRole('button', { name: 'Save decision' })
+    .click();
+  await expect(
+    page.getByText('bidder@demo.test — approved', { exact: true }),
+  ).toBeVisible();
+  await switchAccount(page, 'bidder');
+  await page.goto('/auctions/a2/lots/l5');
+  await expect(page.getByRole('button', { name: 'Place bid' })).toBeDisabled();
+  await page.goto('/auctions/a1/lots/l1');
+  await page.getByLabel('Your bid (€)').fill('2600');
+  await page.getByRole('button', { name: 'Place bid' }).click();
+  await expect(page.getByText('Bid accepted', { exact: true })).toBeVisible();
+  await switchAccount(page, 'auction-manager');
+  await page.goto('/management/auctions/a1');
+  const review = page.getByRole('form', { name: 'Review bidder@demo.test' });
+  await review
+    .getByLabel('Reason (required for rejection or revocation)')
+    .fill('Demo approval revoked.');
+  await review.getByRole('button', { name: 'Save decision' }).click();
+  await expect(
+    page.getByText('bidder@demo.test — revoked', { exact: true }),
+  ).toBeVisible();
+  await switchAccount(page, 'bidder');
+  await page.goto('/auctions/a1/lots/l1');
+  await expect(page.getByRole('button', { name: 'Place bid' })).toBeDisabled();
+  await page
+    .getByLabel('Describe the dispute')
+    .fill('Please review my registration.');
+  await page.getByRole('button', { name: 'Submit dispute' }).click();
+  await expect(page.getByText('Status: open', { exact: true })).toBeVisible();
+  await switchAccount(page, 'auction-manager');
+  await page.goto('/management/auctions/a1');
+  await page
+    .getByLabel('Resolution', { exact: true })
+    .fill('Registration reviewed.');
+  await page.getByRole('button', { name: 'Save resolution' }).click();
+  await switchAccount(page, 'bidder');
+  await page.goto('/auctions/a1');
+  await expect(
+    page.getByText('Resolution: Registration reviewed.', { exact: true }),
+  ).toBeVisible();
+});
+
+test('website cataloguing and publication use the same persistent demo data', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await switchAccount(page, 'cataloguer');
+  await page.goto('/catalogue');
+  await page.getByRole('button', { name: 'Edit Draft lounge chair' }).click();
+  const edit = page.getByRole('form', { name: 'Edit lot', exact: true });
+  await edit.getByLabel('Title', { exact: true }).fill('Prepared lounge chair');
+  await edit.getByLabel('Preparation status').selectOption('ready');
+  await edit.getByRole('button', { name: 'Save lot' }).click();
+  await expect(
+    page.getByRole('heading', {
+      name: '1. Prepared lounge chair',
+      exact: true,
+    }),
+  ).toBeVisible();
+  await switchAccount(page, 'auction-manager');
+  await page.goto('/management/auctions/a3');
+  await page
+    .getByLabel('Terms', { exact: true })
+    .fill('Terms for the demo furniture auction.');
+  await page.getByRole('button', { name: 'Save terms' }).click();
+  await page
+    .getByRole('button', { name: 'Publish auction', exact: true })
+    .click();
+  await expect(
+    page.getByText('Status: published', { exact: true }),
+  ).toBeVisible();
+  await page.goto('/auctions/a3');
+  await expect(
+    page.getByRole('heading', { name: 'Prepared lounge chair', exact: true }),
+  ).toBeVisible();
+});
+
+test('website admin changes roles and disables accounts while preserving the last admin', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await switchAccount(page, 'admin');
+  await page.goto('/admin');
+  const bidder = page.getByRole('form', {
+    name: 'Access for bidder@demo.test',
+  });
+  await bidder
+    .getByRole('checkbox', { name: 'Cataloguer', exact: true })
+    .check();
+  await bidder.getByLabel('Account status').selectOption('disabled');
+  await bidder.getByRole('button', { name: 'Save access' }).click();
+  await expect(
+    page
+      .getByRole('form', { name: 'Access for bidder@demo.test' })
+      .getByLabel('Account status'),
+  ).toHaveValue('disabled');
+  const admin = page.getByRole('form', { name: 'Access for admin@demo.test' });
+  await admin.getByRole('checkbox', { name: 'Bidder', exact: true }).check();
+  await admin
+    .getByRole('checkbox', { name: 'Administrator', exact: true })
+    .uncheck();
+  await admin.getByRole('button', { name: 'Save access' }).click();
+  await expect(admin.getByRole('alert')).toContainText(
+    'conflicts with an existing record',
+  );
+  await page.getByRole('button', { name: 'Log out', exact: true }).click();
+  await page.goto('/login');
+  await fillLogin(page, 'bidder@demo.test', 'Demo1234!');
+  await expect(page.getByRole('alert')).toContainText(
+    'Email or password is incorrect.',
+  );
+});
+
+test('website recovery outbox supports password reset, single use and expired links', async ({
+  page,
+}) => {
+  await page.goto('/forgot-password');
+  await page.getByLabel('Email', { exact: true }).fill('bidder@demo.test');
+  await page.getByRole('button', { name: 'Send reset link' }).click();
+  await expect(
+    page.getByText('Check your email', { exact: true }),
+  ).toBeVisible();
+  await openOutbox(page);
+  const link = page.getByRole('link', {
+    name: 'Open reset link for bidder@demo.test',
+    exact: true,
+  });
+  const href = await link.getAttribute('href');
+  await link.click();
+  await resetForm(page);
+  await expect(
+    page.getByText('You can now log in with your new password.'),
+  ).toBeVisible();
+  await page.goto(href!);
+  await resetForm(page);
+  await expect(
+    page.getByText('This reset link is not valid', { exact: true }),
+  ).toBeVisible();
+  await page.goto('/login');
+  await fillLogin(page, 'bidder@demo.test', 'Changed123!');
+  await expect(page.getByText('Signed in as Demo bidder')).toBeVisible();
+  await page.goto('/forgot-password');
+  await page.getByLabel('Email', { exact: true }).fill('bidder@demo.test');
+  await page.getByRole('button', { name: 'Send reset link' }).click();
+  await openOutbox(page);
+  const expiredHref = await page
+    .getByRole('link', {
+      name: 'Open reset link for bidder@demo.test',
+      exact: true,
+    })
+    .getAttribute('href');
+  await page.getByRole('button', { name: 'Expire this reset link' }).click();
+  await page.goto(expiredHref!);
+  await resetForm(page);
+  await expect(
+    page.getByText('This reset link is not valid', { exact: true }),
+  ).toBeVisible();
+});
+
+test('demo controls fit a mobile screen and can reset the browser data', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/login');
+  await expect(page.getByLabel('Demo account', { exact: true })).toBeVisible();
+  await openOutbox(page);
+  expect(
+    await page.evaluate(
+      'document.documentElement.scrollWidth - window.innerWidth',
+    ),
+  ).toBeLessThanOrEqual(0);
+  await page
+    .getByRole('button', { name: 'Reset all demo data', exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'Welcome to LiveBid', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel('Demo account', { exact: true })).toBeVisible();
+});

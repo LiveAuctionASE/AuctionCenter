@@ -1,9 +1,10 @@
 # LiveBid frontend
 
 React, TypeScript, and Vite application for LiveBid Auction Center. This setup
-provides the shared layout, the auction and lot pages (with sample data until
-the backend is ready), the login, register, and password reset pages (which call
-the backend API), and development tooling. Bidding comes in a later task.
+provides the shared layout, API-backed auction and lot pages, authentication,
+account settings, staff permissions and auction access workflows.
+These workflows call the backend contract in [the integration handoff](../docs/auth-backend-handoff.md).
+The full backend, local SMTP delivery, second application and live bidding engine remain team integration work.
 
 ## Local setup
 
@@ -19,6 +20,43 @@ npm run dev
 Open the URL Vite prints, normally <http://localhost:5173>. Stop the development
 server with Control+C.
 
+## Test directly in the website without a backend
+
+Enable the development demo in your ignored `.env.local`:
+
+```env
+VITE_API_BASE_URL=http://localhost:3000/api
+VITE_USE_MOCK_API=true
+VITE_USE_SAMPLE_AUCTIONS=false
+```
+
+Restart `npm run dev`. The yellow **Demo mode — no backend required** panel confirms that the browser is using a simulated API. All account, auction, registration, bid and dispute operations stay in the browser; it never falls back to the real API. Use made-up credentials only. This is frontend demonstration data, not secure authentication or an actual email service.
+
+You can register an account and use the normal website forms. You can also select a seeded account in the panel and click **Use demo account**, or log in with one of these emails and the initial password `Demo1234!`:
+
+| Role            | Email                       |
+| --------------- | --------------------------- |
+| Bidder          | `bidder@demo.test`          |
+| Cataloguer      | `cataloguer@demo.test`      |
+| Auction manager | `auction-manager@demo.test` |
+| Administrator   | `admin@demo.test`           |
+
+Demo data persists in local browser storage across reloads. Each tab has its own simulated session. Use the same hostname/origin for tabs that should share demo data. Click **Reset all demo data** inside **Demo tools and recovery outbox** to restore the initial accounts, auctions and password.
+
+Try this complete sequence:
+
+1. Select the bidder, open **Classic vehicles**, accept the terms and request approval. Bidding is blocked while pending.
+2. Select the auction manager, open **Manage auctions -> Classic vehicles**, and approve the bidder.
+3. Select the bidder again, reopen a lot and bid. Approval applies only to that auction. Managers can also reject/revoke registration, and registered bidders can raise disputes for manager resolution.
+4. Select the cataloguer, edit **Draft lounge chair** and mark it ready. Select the manager, save terms for **Design furniture**, and publish it. The public auction list uses that same modified demo data.
+5. Select the administrator to change roles or disable another account. The last active administrator cannot be removed.
+6. Use **Forgot your password**, then expand **Demo tools and recovery outbox** to open the generated reset link. No email is sent. Links have a simulated 30-minute lifetime and can be used once; **Expire this reset link** lets you exercise expiry immediately.
+7. Test account details, password changes, logout and page reload normally. Changing/resetting a password invalidates the simulated account sessions.
+
+Turn `VITE_USE_MOCK_API=false` and `VITE_USE_SAMPLE_AUCTIONS=false` when integrating with the actual backend. Restart Vite. Production builds always exclude the demo adapter, seeded accounts and demo controls, even if the development flag is accidentally true during the build. Backend hashing, cookies, mail delivery, concurrency and authorization still require real integration tests.
+
+`npm run test:demo` exercises this browser demo on port 5174 without a backend or Playwright API interception. The regular `test:e2e` suite explicitly disables demo mode and continues testing HTTP contracts with route mocks. Both suites run in `npm run check` and CI.
+
 ## Structure
 
 ```text
@@ -30,7 +68,7 @@ frontend/
 │   │   │                      # LotImage
 │   │   ├── molecules/         # Small UI groups: Navigation, TextField, Card, Section,
 │   │   │                      # Alert, LoadingState, EmptyState, TableContainer, LotCard
-│   │   ├── organisms/         # Larger sections: Header
+│   │   ├── organisms/         # Reusable forms and workflow sections, plus Header
 │   │   └── templates/         # Page layouts: MainLayout
 │   ├── config/                # env.ts (environment) and navigation.ts (links by role)
 │   ├── hooks/                 # Reusable React hooks: useAuth, useAsyncData
@@ -38,9 +76,10 @@ frontend/
 │   ├── services/
 │   │   ├── apiClient.ts       # Shared Axios instance
 │   │   ├── auctionService.ts  # Auction and lot requests
-│   │   ├── authService.ts     # Login, register, and password reset requests
+│   │   ├── authService.ts     # Authentication and account requests
+│   │   ├── accessService.ts   # Staff, auction registration, bids and disputes
 │   │   └── sampleData.ts      # Sample auctions and lots used until the API is ready
-│   ├── types/                 # Shared application types: User, Role, Auction, Lot
+│   ├── types/                 # User, roles, auction/lot and access workflow types
 │   ├── utils/                 # format.ts (prices, dates), validation.ts (form checks)
 │   ├── App.tsx                # Application component
 │   ├── index.css              # Shared style variables, layout, and component styles
@@ -58,18 +97,23 @@ Shared Git ignore rules live in the repository root `.gitignore`.
 
 ## Routes
 
-| URL                                | Page                                            |
-| ---------------------------------- | ----------------------------------------------- |
-| `/`                                | Home                                            |
-| `/auctions`                        | List of auctions                                |
-| `/auctions/:auctionId`             | Auction details and its lots                    |
-| `/auctions/:auctionId/lots/:lotId` | Lot details: image, description, price, closing |
-| `/login`                           | Login                                           |
-| `/register`                        | Register a new account                          |
-| `/forgot-password`                 | Request a password reset link                   |
-| `/reset-password?token=…`          | Choose a new password, opened from the link     |
-| `/style-guide`                     | Shared components (development only)            |
-| Any other path                     | Not found, with a link home                     |
+| URL                                | Page                                                             |
+| ---------------------------------- | ---------------------------------------------------------------- |
+| `/`                                | Home                                                             |
+| `/auctions`                        | List of auctions                                                 |
+| `/auctions/:auctionId`             | Auction details and its lots                                     |
+| `/auctions/:auctionId/lots/:lotId` | Lot details: image, description, price, closing                  |
+| `/login`                           | Login                                                            |
+| `/register`                        | Register a new account                                           |
+| `/forgot-password`                 | Request a password reset link                                    |
+| `/reset-password?token=…`          | Choose a new password, opened from the link                      |
+| `/account`                         | Account details and password change (signed in)                  |
+| `/admin`                           | Account/role administration (admin)                              |
+| `/catalogue`                       | Lot preparation (cataloguer)                                     |
+| `/management`                      | Auction management (auction-manager)                             |
+| `/management/auctions/:auctionId`  | Terms, publication, registrations and disputes (auction-manager) |
+| `/style-guide`                     | Shared components (development only)                             |
+| Any other path                     | Not found, with a link home                                      |
 
 `AppRouter` renders the matching page inside `MainLayout` through React Router's
 `Outlet`. The layout keeps the shared header and navigation visible on every page.
@@ -97,89 +141,39 @@ Colours, spacing, borders, and the radius are CSS variables at the top of
 `index.css`.
 
 `config/navigation.ts` decides which links guests, members, and each role see.
-The roles and member paths are placeholders until the backend defines them.
+Roles are `bidder`, `cataloguer`, `auction-manager`, and `admin`; the corresponding routes are protected. Server authorization remains mandatory.
+
+## Authentication, accounts and auction access
+
+`AuthProvider` restores the session from `GET /auth/session`. Users are held in memory while the server owns an HttpOnly cookie session. No password, session ID or recovery token is saved in browser storage. The Axios client sends credentials and obtains a CSRF token before mutations. Login/registration rotate the cached CSRF token; protected API 401 responses clear access. Failed logout leaves the local account visible until the server confirms logout. A failed session check shows a retry action and keeps protected routes closed.
+
+`RequireAccess` guards signed-in and role-specific routes; safe local return paths restore the requested page after login. Navigation uses the same explicit role model. Administrators do not automatically receive other roles.
+
+- Account settings update name/email with current-password proof. Password changes require confirmation and return to login.
+- Administrators search accounts, assign additive roles, and enable/disable accounts.
+- Cataloguers create/edit lots in draft auctions and mark them ready.
+- Auction managers edit draft terms, publish auctions, review/revoke bidder registrations and resolve/dismiss disputes.
+- Bidders accept versioned terms separately for each auction, request approval, see status/reasons, and refresh approval. A bid form is available only with current approval/current terms. The server must recheck all conditions before accepting a bid.
+- Registered bidders can raise disputes and see outcomes.
+- Forgot/reset password pages use API endpoints; expiry, single use and actual email delivery belong to the backend.
+
+The complete endpoint table, JSON types, permission rules, SMTP demo, ownership split and full-stack acceptance checklist are in [docs/auth-backend-handoff.md](../docs/auth-backend-handoff.md). This checkout does not contain the second application.
+
+## Atomic Design
+
+Keep primitives in `atoms/` (`Button`, `Input`, `Select`, `TextArea`), labelled fields and small state groups in `molecules/`, complete reusable forms/workflow sections in `organisms/`, shared layouts in `templates/`, and route composition in `pages/`. `ActionForm` provides common pending/error/success states, field focus and duplicate-submit protection. Keep API calls in `services/`, shared access/form rules in `utils/`, and session state in the auth provider. The new staff pages compose these layers.
 
 ## Auctions and lots
 
-The auction pages read their data through `services/auctionService.ts`:
+Public auction/lot requests use the real API by default. A 404 resolves to a not-found page; other failures show a retry action. To preview the existing fixtures without the backend, explicitly set `VITE_USE_SAMPLE_AUCTIONS=true` in `.env.local`; this only works in development. It does not simulate authentication or staff operations. Keep it false when checking backend integration so IDs and registration state refer to real auctions.
 
-| Function                    | Planned endpoint                |
-| --------------------------- | ------------------------------- |
-| `getAuctions()`             | `GET /auctions`                 |
-| `getAuction(auctionId)`     | `GET /auctions/:auctionId`      |
-| `getAuctionLots(auctionId)` | `GET /auctions/:auctionId/lots` |
-| `getLot(lotId)`             | `GET /lots/:lotId`              |
-
-Until the backend exists, these functions return the sample data in
-`services/sampleData.ts`. When an endpoint is ready, replace the sample return
-in that function with the `apiClient` line written above it in a comment. The
-pages do not change. `getAuction` and `getLot` should return `null` for a 404
-response so the pages show **not found**. Agree on the endpoints and the
-`Auction` and `Lot` fields in `types/auction.ts` with the backend team first.
-
-`hooks/useAsyncData.ts` gives each page its loading, error (with **Try again**),
-and data states. A lot without `imageUrl` shows
-`public/images/lot-placeholder.svg`. Prices are shown in euros and times in the
-browser's time zone (`utils/format.ts`).
-
-## Login, register, and password reset
-
-`AuthProvider` keeps the signed-in user and gives pages `login`, `register`, and
-`logout` through `useAuth()`. After logging in or registering, the user goes to
-the home page and the header shows their name and **Log out**. The user is kept
-in memory, so reloading the page signs out. How the session is kept (cookie or
-token) needs to be agreed with the backend team.
-
-The forms check the fields before sending: a valid email, a password of at least
-8 characters for new passwords, and matching confirmation. Errors appear under
-each field and the first one gets focus. While a form is sending, its button
-shows a spinner and cannot be pressed again.
-
-`services/authService.ts` sends the forms to the backend API. The endpoints and
-error statuses are proposals; agree on them with the backend team:
-
-| Function               | Request                      | Body                        | Answer                                     |
-| ---------------------- | ---------------------------- | --------------------------- | ------------------------------------------ |
-| `login`                | `POST /auth/login`           | `email`, `password`         | The `User`, or 401 for a wrong login       |
-| `register`             | `POST /auth/register`        | `name`, `email`, `password` | The new `User`, or 409 if the email exists |
-| `requestPasswordReset` | `POST /auth/forgot-password` | `email`                     | Success, whether or not the account exists |
-| `resetPassword`        | `POST /auth/reset-password`  | `token`, `password`         | Success, or 400 for an invalid token       |
-
-The backend sends the reset email with a link to
-`/reset-password?token=…`. The forgot password page always shows the same
-message, so it does not reveal which emails have accounts.
-
-Until the backend is running, the forms show "Something went wrong. Please try
-again." The browser tests answer these requests themselves, so they run without
-a backend.
+The BidForm is a basic approved-bidder entry point. Live bidding, current bid streams, proxy bidding and the full bidding engine belong to the bidding feature.
 
 ## Environment and API client
 
-`.env.example` defines `VITE_API_BASE_URL=http://localhost:3000/api`.
-This is a proposed local default: agree on the actual port and API prefix with
-the backend team, then override it in your ignored `.env.local` file.
-Restart Vite after changing environment files.
+`.env.example` defines `VITE_API_BASE_URL=http://localhost:3000/api` and `VITE_USE_SAMPLE_AUCTIONS=false`. Copy it to ignored `.env.local` and agree the endpoint with the backend team. Restart Vite after changing it. The API client uses a ten-second timeout, credentials, JSON responses and `X-CSRF-Token` for writes.
 
-`src/config/env.ts` reads the variable and falls back to the same local default.
-`src/services/apiClient.ts` exports an Axios instance with that base URL, a
-10-second timeout, and an `Accept: application/json` header.
-
-Once the backend endpoint is agreed, a service can use:
-
-```ts
-import { apiClient } from './apiClient';
-
-const response = await apiClient.get('/auctions');
-```
-
-The auction pages use sample data and run without a backend. The login,
-register, and password reset forms call the API, so they need the backend.
-Authentication, CORS, and live-update transport need to be agreed with the backend
-team before implementing those features.
-
-Only public configuration belongs in `VITE_` variables because Vite includes
-these values in the browser bundle. Keep secrets in the backend.
-See [Vite environment variables](https://vite.dev/guide/env-and-mode).
+Use the same hostname for the frontend and API during local cookie testing (`localhost` for both, for example). The backend must allow the exact frontend origin with credentials; wildcard CORS is insufficient. Production cookie/session, CSRF, mail and server authorization requirements are documented in the handoff. Public `VITE_` values are compiled into the bundle: never put secrets in them.
 
 ## Development checks
 
@@ -250,7 +244,7 @@ must configure those settings; this change does not alter repository permissions
 | Complexity                  | Maximum cyclomatic complexity 15 per function and nesting depth 4, including tests                                          |
 | Formatting                  | Prettier must pass                                                                                                          |
 | Duplication                 | At most 5% duplicated lines in `src/` and `tests/`; blocks must have at least 10 lines and 100 tokens                       |
-| Unit tests                  | All Vitest tests pass; form validation has at least 80% lines, statements, branches, and functions                          |
+| Unit tests                  | All Vitest tests pass; core auth/access/transport rules meet 80% lines, statements, branches, and functions                 |
 | Acceptance tests            | All Chromium tests pass; no committed `test.only`; two CI retries with retained failure traces and screenshots              |
 | Build and container         | Production build, Docker build, health endpoint, real JS asset, nested route fallback, and missing asset/API responses pass |
 
@@ -264,9 +258,9 @@ Vitest tests validate email/password boundaries, focus behavior, euro/date
 formatting, and the proposed authentication service contract, including API
 failures and account recovery. Coverage reports include **all** frontend TS/TSX
 source (except type declarations), so UI coverage gaps remain visible. The 80%
-threshold currently applies to `src/utils/validation.ts` only; it is not an 80%
-whole-application coverage claim. Extend the enforced scope when adding unit or
-component tests. Browser test coverage is separate and is not merged into LCOV.
+threshold applies separately to validation, role/return-path rules, bidding eligibility,
+lot-form conversion, authentication services and cookie/CSRF transport; it is not an 80%
+whole-application coverage claim. Browser test coverage is separate and is not merged into LCOV.
 
 Playwright tests the development application, including the development-only style
 guide. The Docker job separately tests the built serving layer. Mocked API tests
