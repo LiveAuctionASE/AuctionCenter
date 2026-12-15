@@ -6,9 +6,7 @@ from database import get_connection
 
 def migrate():
     migration_file = (
-        Path(__file__).resolve().parent
-        / "migrations"
-        / "001_create_media_files.sql"
+        Path(__file__).resolve().parent / "migrations" / "001_create_media_files.sql"
     )
 
     sql = migration_file.read_text(encoding="utf-8")

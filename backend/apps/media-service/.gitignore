@@ -3,3 +3,6 @@ __pycache__/
 .pytest_cache/
 .env
 storage/
+.coverage
+reports/
+.ruff_cache/
