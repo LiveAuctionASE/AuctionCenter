@@ -1,11 +1,19 @@
-import type { CatalogueLot, ManagedAuction } from '../../types/access';
+import { useState } from 'react';
+import type {
+  CatalogueLot,
+  LotPhoto,
+  ManagedAuction,
+} from '../../types/access';
 import { saveLot } from '../../services/accessService';
+import { useFormDraft } from '../../hooks/useFormDraft';
 import { useLotPhotos } from '../../hooks/useLotPhotos';
 import { localTimeZone } from '../../utils/auctionForm';
-import { localDateTime, lotErrors, lotInput } from '../../utils/lotForm';
+import { localDateTime } from '../../utils/localTime';
+import { lotErrors, lotInput } from '../../utils/lotForm';
 import { TextField } from '../molecules/TextField';
 import { TextAreaField } from '../molecules/TextAreaField';
 import { SelectField } from '../molecules/SelectField';
+import { Alert } from '../molecules/Alert';
 import { ActionForm } from './ActionForm';
 import { PhotoManager } from './PhotoManager';
 function MoneyField({
@@ -18,7 +26,7 @@ function MoneyField({
 }: {
   name: string;
   label: string;
-  value?: number | null;
+  value?: string;
   error?: string;
   hint?: string;
   required?: boolean;
@@ -32,11 +40,42 @@ function MoneyField({
       min="0.01"
       step="0.01"
       inputMode="decimal"
-      defaultValue={value ?? undefined}
+      defaultValue={value}
       error={error}
       required={required}
     />
   );
+}
+type Values = Record<string, string | undefined>;
+const amount = (value?: number | null) => value?.toString() ?? '';
+// What the form starts with: entries kept after a lost session, else the lot.
+function startValues(lot?: CatalogueLot, draft?: Values): Values {
+  if (draft) return draft;
+  if (!lot) return { auctionId: '', status: 'draft' };
+  return {
+    auctionId: lot.auctionId,
+    lotNumber: String(lot.lotNumber),
+    title: lot.title,
+    description: lot.description,
+    conditionReport: lot.conditionReport,
+    startingPrice: amount(lot.startingPrice),
+    estimateLow: amount(lot.estimateLow),
+    estimateHigh: amount(lot.estimateHigh),
+    reservePrice: amount(lot.reservePrice),
+    closesAt: localDateTime(lot.closesAt),
+    status: lot.status,
+  };
+}
+// Photos are not form fields, so a kept draft stores them as JSON.
+function startPhotos(lot?: CatalogueLot, draft?: Values) {
+  try {
+    const kept: unknown = JSON.parse(draft?.photoList ?? 'null');
+    if (Array.isArray(kept))
+      return { photos: kept as LotPhoto[], main: draft?.mainPhotoId || null };
+  } catch {
+    // A damaged draft falls back to the saved photos.
+  }
+  return { photos: lot?.photos ?? [], main: lot?.mainPhotoId ?? null };
 }
 export function LotEditor({
   lot,
@@ -49,7 +88,15 @@ export function LotEditor({
   lots?: CatalogueLot[];
   onSaved: () => void;
 }) {
-  const photos = useLotPhotos(lot?.photos ?? [], lot?.mainPhotoId ?? null);
+  const { draft, keepIfSessionEnded, clear } = useFormDraft(
+    `lot:${lot?.id ?? 'new'}`,
+  );
+  const [start] = useState(() => ({
+    values: startValues(lot, draft),
+    photos: startPhotos(lot, draft),
+  }));
+  const values = start.values;
+  const photos = useLotPhotos(start.photos.photos, start.photos.main);
   const context = {
     lotId: lot?.id,
     auctions,
@@ -57,6 +104,7 @@ export function LotEditor({
     photoIds: photos.photos.map((photo) => photo.id),
     mainPhotoId: photos.mainPhotoId,
     uploading: photos.uploading > 0,
+    savedClosesAt: lot?.closesAt,
   };
   return (
     <ActionForm
@@ -65,17 +113,34 @@ export function LotEditor({
       successMessage="Lot saved"
       validate={(data) => lotErrors(data, context)}
       action={async (data) => {
-        await saveLot(lot?.id, lotInput(data, context));
-        onSaved();
+        try {
+          await saveLot(lot?.id, lotInput(data, context));
+          clear();
+          onSaved();
+        } catch (error) {
+          keepIfSessionEnded(error, data, {
+            photoList: JSON.stringify(photos.photos),
+            mainPhotoId: photos.mainPhotoId ?? '',
+          });
+          throw error;
+        }
       }}
     >
       {(errors) => (
         <>
+          {draft && (
+            <Alert tone="success" title="Your entries were kept">
+              <p>
+                Your session ended before they were saved. Check them and save
+                again.
+              </p>
+            </Alert>
+          )}
           <SelectField
             name="auctionId"
             label="Auction"
             error={errors.auctionId}
-            defaultValue={lot?.auctionId ?? ''}
+            defaultValue={values.auctionId}
             required
           >
             <option value="">Select an auction</option>
@@ -91,54 +156,54 @@ export function LotEditor({
             type="number"
             min="1"
             step="1"
-            defaultValue={lot?.lotNumber}
+            defaultValue={values.lotNumber}
             error={errors.lotNumber}
             required
           />
           <TextField
             name="title"
             label="Title"
-            defaultValue={lot?.title}
+            defaultValue={values.title}
             error={errors.title}
             required
           />
           <TextAreaField
             name="description"
             label="Description"
-            defaultValue={lot?.description}
+            defaultValue={values.description}
             error={errors.description}
             required
           />
           <TextAreaField
             name="conditionReport"
             label="Condition report"
-            defaultValue={lot?.conditionReport}
+            defaultValue={values.conditionReport}
             error={errors.conditionReport}
             required
           />
           <MoneyField
             name="startingPrice"
             label="Starting price (€)"
-            value={lot?.startingPrice}
+            value={values.startingPrice}
             error={errors.startingPrice}
           />
           <MoneyField
             name="estimateLow"
             label="Lower estimate (€)"
-            value={lot?.estimateLow}
+            value={values.estimateLow}
             error={errors.estimateLow}
           />
           <MoneyField
             name="estimateHigh"
             label="Upper estimate (€)"
-            value={lot?.estimateHigh}
+            value={values.estimateHigh}
             error={errors.estimateHigh}
           />
           <MoneyField
             name="reservePrice"
             label="Reserve price (€, optional)"
             hint="Hidden from bidders. The lot is not sold below this price."
-            value={lot?.reservePrice}
+            value={values.reservePrice}
             error={errors.reservePrice}
             required={false}
           />
@@ -147,7 +212,7 @@ export function LotEditor({
             label="Closes at (your local time)"
             hint={`Time zone: ${localTimeZone()}. Must be within the auction's schedule.`}
             type="datetime-local"
-            defaultValue={localDateTime(lot?.closesAt)}
+            defaultValue={values.closesAt}
             error={errors.closesAt}
             required
           />
@@ -155,7 +220,7 @@ export function LotEditor({
           <SelectField
             name="status"
             label="Preparation status"
-            defaultValue={lot?.status ?? 'draft'}
+            defaultValue={values.status}
           >
             <option value="draft">Draft</option>
             <option value="ready">Ready for publication</option>

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from './fixtures';
-import { mockApi } from './apiMock';
+import { makeUser, managedAuction, mockApi, sessionReply } from './apiMock';
 import {
   catalogueApi,
   draftLot,
@@ -265,4 +265,130 @@ test('published lots cannot be changed through the draft editor', async ({
   await expect(edit.getByLabel('Title', { exact: true })).toHaveValue(
     'Changed watch',
   );
+});
+
+test('lot closing times around daylight-saving changes are never silently shifted', async ({
+  page,
+}) => {
+  // 01:30:30 UTC on 31 October 2027 is the second 02:30 in Vienna.
+  const nightAuction = {
+    ...managedAuction,
+    startsAt: '2027-10-30T08:00:00Z',
+    endsAt: '2027-11-01T20:00:00Z',
+  };
+  const nightLot = { ...draftLot, closesAt: '2027-10-31T01:30:30Z' };
+  const requests = await mockApi(
+    page,
+    catalogueApi([], [nightLot], [nightAuction]),
+  );
+  await page.goto('/catalogue');
+  await page.getByRole('button', { name: 'Edit Prepared watch' }).click();
+  await expect(page).toHaveURL(/\/catalogue\?lot=lot-1$/);
+  const edit = page.getByRole('form', { name: 'Edit lot', exact: true });
+  await edit.getByLabel('Title', { exact: true }).fill('Night watch');
+  await edit.getByRole('button', { name: 'Save lot' }).click();
+  await expect(page.getByText('Lot saved.', { exact: true })).toBeVisible();
+  // Changing only the title sends the saved closing time back unchanged.
+  expect(
+    requests.find((entry) => entry.method === 'PATCH')?.body,
+  ).toMatchObject({ title: 'Night watch', closesAt: '2027-10-31T01:30:30Z' });
+
+  const form = page.getByRole('form', { name: 'Create lot', exact: true });
+  const closesAt = form.getByLabel('Closes at (your local time)');
+  await fillLot(form, { lotNumber: '2', closesAt: '2027-10-31T02:30' });
+  await form.getByRole('button', { name: 'Save lot' }).click();
+  await expect(
+    form.getByText(
+      'This time happens twice on this day because the clocks go back. Choose another time.',
+    ),
+  ).toBeVisible();
+  await expect(closesAt).toBeFocused();
+  await closesAt.fill('2027-03-28T02:30');
+  await form.getByRole('button', { name: 'Save lot' }).click();
+  await expect(
+    form.getByText(
+      'This time does not exist on this day because the clocks go forward. Choose another time.',
+    ),
+  ).toBeVisible();
+  expect(requests.filter((entry) => entry.method === 'POST')).toHaveLength(0);
+});
+
+test('entries and photos survive a session that ends during a save, so the cataloguer can log in and retry', async ({
+  page,
+}) => {
+  const cataloguer = makeUser(['cataloguer']);
+  let signedIn = true;
+  let patches = 0;
+  const uploaded: LotPhoto[] = [];
+  const catalogue = catalogueApi(uploaded, [draftLot]);
+  const requests = await mockApi(page, (request) => {
+    if (request.path === '/auth/session')
+      return sessionReply(signedIn ? cataloguer : null);
+    if (request.path === '/auth/login') {
+      signedIn = true;
+      // Readable both as the user and as { accessToken, user }.
+      return {
+        json: { ...cataloguer, accessToken: 'new-token', user: cataloguer },
+      };
+    }
+    if (request.method === 'PATCH' && ++patches === 1) {
+      signedIn = false;
+      return { status: 401, json: { code: 'SESSION_ENDED' } };
+    }
+    return catalogue(request);
+  });
+  await mockPhotoUploads(page, { uploaded });
+  await page.goto('/catalogue');
+  await page.getByRole('button', { name: 'Edit Prepared watch' }).click();
+  const edit = page.getByRole('form', { name: 'Edit lot', exact: true });
+  await edit.getByLabel('Title', { exact: true }).fill('Restored watch');
+  await edit.getByLabel('Reserve price (€, optional)').fill('120');
+  await edit
+    .getByLabel('Add photos')
+    .setInputFiles([pngFile('front.png'), pngFile('back.png')]);
+  await expect(
+    edit.getByRole('img', { name: /^Preview of photo/ }),
+  ).toHaveCount(2);
+  await edit.getByRole('radio', { name: 'Main photo (photo 2)' }).check();
+  await edit.getByRole('button', { name: 'Save lot' }).click();
+
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Fcatalogue%3Flot%3Dlot-1$/);
+  await page.getByLabel('Email', { exact: true }).fill('alex@example.com');
+  await page.getByLabel('Password', { exact: true }).fill('Example123!');
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+
+  await expect(page).toHaveURL(/\/catalogue\?lot=lot-1$/);
+  const again = page.getByRole('form', { name: 'Edit lot', exact: true });
+  await expect(
+    again.getByText('Your entries were kept', { exact: true }),
+  ).toBeVisible();
+  await expect(again.getByLabel('Title', { exact: true })).toHaveValue(
+    'Restored watch',
+  );
+  await expect(again.getByLabel('Reserve price (€, optional)')).toHaveValue(
+    '120',
+  );
+  expect(await photoOrder(page)).toEqual(['photo-1', 'photo-2']);
+  await expect(
+    again.getByRole('radio', { name: 'Main photo (photo 2)' }),
+  ).toBeChecked();
+  await again.getByRole('button', { name: 'Save lot' }).click();
+  await expect(page.getByText('Lot saved.', { exact: true })).toBeVisible();
+  const saves = requests.filter((entry) => entry.method === 'PATCH');
+  expect(saves).toHaveLength(2);
+  expect(saves[1].body).toEqual(saves[0].body);
+  expect(saves[1].body).toMatchObject({
+    title: 'Restored watch',
+    reservePrice: 120,
+    closesAt: '2027-01-15T18:00:00Z',
+    photoIds: ['photo-1', 'photo-2'],
+    mainPhotoId: 'photo-2',
+  });
+
+  // After a successful save the kept entries are gone.
+  await page.getByRole('button', { name: 'Edit Restored watch' }).click();
+  await expect(
+    page.getByRole('form', { name: 'Edit lot', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('Your entries were kept')).toHaveCount(0);
 });

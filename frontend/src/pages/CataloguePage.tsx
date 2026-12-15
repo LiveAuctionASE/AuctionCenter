@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { PageHeading } from '../components/atoms/PageHeading';
 import { Button } from '../components/atoms/Button';
 import { LotImage } from '../components/atoms/LotImage';
@@ -12,7 +13,6 @@ import {
   getCatalogueAuctions,
 } from '../services/accessService';
 import { useAsyncData } from '../hooks/useAsyncData';
-import type { CatalogueLot } from '../types/access';
 import { mainPhotoOf } from '../utils/lotPhotos';
 async function loadCatalogue() {
   const [lots, auctions] = await Promise.all([
@@ -23,9 +23,18 @@ async function loadCatalogue() {
 }
 export function CataloguePage() {
   const result = useAsyncData('catalogue', loadCatalogue);
-  const [selected, setSelected] = useState<CatalogueLot>();
+  // The lot being edited is in the address, so it opens again after a reload
+  // or a new login.
+  const [search, setSearch] = useSearchParams();
+  const selected = result.data?.lots.find(
+    (lot) => lot.id === search.get('lot') && lot.status !== 'published',
+  );
   // Kept here because reloading the lists replaces the editor and its message.
   const [saved, setSaved] = useState(false);
+  function select(id?: string) {
+    setSearch(id ? { lot: id } : {});
+    setSaved(false);
+  }
   return (
     <>
       <PageHeading>Prepare lots</PageHeading>
@@ -47,7 +56,7 @@ export function CataloguePage() {
               )}
               lots={result.data.lots}
               onSaved={() => {
-                setSelected(undefined);
+                select();
                 setSaved(true);
                 result.retry();
               }}
@@ -56,13 +65,7 @@ export function CataloguePage() {
             <p>No draft auctions are available for preparation.</p>
           )}
           {selected && (
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setSelected(undefined);
-                setSaved(false);
-              }}
-            >
+            <Button variant="secondary" onClick={() => select()}>
               Cancel editing
             </Button>
           )}
@@ -83,13 +86,7 @@ export function CataloguePage() {
               >
                 <p>{lot.status}</p>
                 {lot.status !== 'published' && (
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      setSelected(lot);
-                      setSaved(false);
-                    }}
-                  >
+                  <Button variant="secondary" onClick={() => select(lot.id)}>
                     Edit {lot.title}
                   </Button>
                 )}

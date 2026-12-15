@@ -6,7 +6,7 @@ import {
   auctionInput,
   localTimeZone,
 } from '../../utils/auctionForm';
-import { localDateTime } from '../../utils/lotForm';
+import { localDateTime } from '../../utils/localTime';
 import { TextField } from '../molecules/TextField';
 import { TextAreaField } from '../molecules/TextAreaField';
 import { Alert } from '../molecules/Alert';

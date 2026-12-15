@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { lotErrors, lotInput, localDateTime } from '../../src/utils/lotForm';
+import { lotErrors, lotInput } from '../../src/utils/lotForm';
+import { localDateTime } from '../../src/utils/localTime';
 import type { CatalogueLot, ManagedAuction } from '../../src/types/access';
 const auction = {
   id: 'a1',
@@ -7,6 +8,8 @@ const auction = {
   endsAt: '2027-01-15T20:00:00Z',
 } as ManagedAuction;
 const otherLot = { id: 'l2', auctionId: 'a1', lotNumber: 2 } as CatalogueLot;
+// 18:00 UTC is inside the auction in every time zone.
+const closing = '2027-01-15T18:00:00.000Z';
 function validForm(values: Record<string, string> = {}) {
   const form = new FormData();
   Object.entries({
@@ -19,7 +22,7 @@ function validForm(values: Record<string, string> = {}) {
     estimateLow: '150',
     estimateHigh: '250',
     reservePrice: '',
-    closesAt: '2027-01-15T19:00',
+    closesAt: localDateTime(closing),
     status: 'ready',
     ...values,
   }).forEach(([key, value]) => form.set(key, value));
@@ -41,14 +44,12 @@ it('converts prepared lot values and local closing time into the API format', ()
     estimateLow: 150,
     estimateHigh: 250,
     reservePrice: null,
-    closesAt: new Date('2027-01-15T19:00').toISOString(),
+    closesAt: closing,
     status: 'ready',
     photoIds: ['p2', 'p1'],
     mainPhotoId: 'p1',
   });
   expect(lotInput(validForm({ reservePrice: '120' })).reservePrice).toBe(120);
-  expect(localDateTime(lotInput(form).closesAt)).toBe('2027-01-15T19:00');
-  expect(localDateTime()).toBe('');
 });
 it('rejects missing fields, invalid numbers and dates before serialization', () => {
   const form = new FormData();
@@ -85,7 +86,7 @@ it('checks estimates, the reserve, lot numbers and the auction schedule', () => 
         lotNumber: '2',
         estimateLow: '300',
         reservePrice: '50',
-        closesAt: '2027-01-16T10:00',
+        closesAt: '2027-01-17T10:00',
       }),
       context,
     ),
@@ -117,4 +118,15 @@ it('needs a photo to mark a lot ready and waits for running uploads', () => {
   expect(
     lotErrors(validForm(), { photoIds: ['p1'], uploading: true }).photos,
   ).toBe('Wait until the photos have finished uploading.');
+});
+it('keeps an unchanged saved closing time and refuses clock-change times', () => {
+  const savedClosesAt = '2027-01-15T18:00:30Z';
+  const form = validForm({ closesAt: localDateTime(savedClosesAt) });
+  expect(lotInput(form, { savedClosesAt }).closesAt).toBe(savedClosesAt);
+  expect(lotInput(form).closesAt).toBe(
+    new Date(localDateTime(savedClosesAt)).toISOString(),
+  );
+  const invalid = validForm({ closesAt: 'invalid' });
+  expect(lotErrors(invalid).closesAt).toBe('Enter a valid closing time.');
+  expect(() => lotInput(invalid)).toThrow();
 });

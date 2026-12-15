@@ -1,6 +1,7 @@
 import { textValue } from './form';
 import { amountError } from './bidding';
 import { formatDateTime } from './format';
+import { resolveLocalTime } from './localTime';
 import type { CatalogueLot, LotInput, ManagedAuction } from '../types/access';
 // What the editor knows besides the form fields: other lots, auction schedules and photos.
 export type LotContext = {
@@ -10,6 +11,8 @@ export type LotContext = {
   photoIds?: string[];
   mainPhotoId?: string | null;
   uploading?: boolean;
+  // The saved closing time, sent back unchanged if the field was not edited.
+  savedClosesAt?: string;
 };
 function required(data: FormData, name: string, message: string) {
   return textValue(data, name) ? undefined : message;
@@ -42,16 +45,23 @@ function reserveError(reserve: string, startingPrice: string) {
     ? 'The reserve cannot be lower than the starting price.'
     : undefined;
 }
+function closesAt(data: FormData, context: LotContext) {
+  return resolveLocalTime(
+    textValue(data, 'closesAt'),
+    'Enter a valid closing time.',
+    context.savedClosesAt,
+  );
+}
 function closingError(data: FormData, context: LotContext) {
-  const closesAt = Date.parse(textValue(data, 'closesAt'));
-  if (!Number.isFinite(closesAt)) return 'Enter a valid closing time.';
+  const closing = closesAt(data, context);
+  if ('error' in closing) return closing.error;
   const auction = context.auctions?.find(
     (item) => item.id === textValue(data, 'auctionId'),
   );
   if (
     !auction ||
-    (closesAt >= Date.parse(auction.startsAt) &&
-      closesAt <= Date.parse(auction.endsAt))
+    (closing.time >= Date.parse(auction.startsAt) &&
+      closing.time <= Date.parse(auction.endsAt))
   )
     return undefined;
   return `Choose a closing time between ${formatDateTime(auction.startsAt)} and ${formatDateTime(auction.endsAt)}.`;
@@ -63,8 +73,12 @@ function photosError(data: FormData, context: LotContext) {
     ? 'Add at least one photo before marking the lot ready.'
     : undefined;
 }
+// Call only after lotErrors found no problems.
 export function lotInput(data: FormData, context: LotContext = {}): LotInput {
   const reserve = textValue(data, 'reservePrice');
+  const closing = closesAt(data, context);
+  if ('error' in closing)
+    throw new Error('The closing time must be valid before saving.');
   return {
     auctionId: textValue(data, 'auctionId'),
     lotNumber: Number(data.get('lotNumber')),
@@ -75,7 +89,7 @@ export function lotInput(data: FormData, context: LotContext = {}): LotInput {
     estimateLow: Number(textValue(data, 'estimateLow')),
     estimateHigh: Number(textValue(data, 'estimateHigh')),
     reservePrice: reserve ? Number(reserve) : null,
-    closesAt: new Date(textValue(data, 'closesAt')).toISOString(),
+    closesAt: closing.iso,
     status: textValue(data, 'status') === 'ready' ? 'ready' : 'draft',
     photoIds: context.photoIds ?? [],
     mainPhotoId: context.mainPhotoId ?? null,
@@ -106,11 +120,4 @@ export function lotErrors(data: FormData, context: LotContext = {}) {
     closesAt: closingError(data, context),
     photos: photosError(data, context),
   };
-}
-export function localDateTime(value?: string) {
-  if (!value) return '';
-  const date = new Date(value);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
-    .toISOString()
-    .slice(0, 16);
 }
