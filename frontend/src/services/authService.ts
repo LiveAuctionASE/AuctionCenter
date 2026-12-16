@@ -24,7 +24,7 @@ export class AuthError extends Error {
 }
 
 // Turns the response status the backend uses for a known problem into an
-// AuthError. The statuses follow docs/auth-backend-handoff.md.
+// AuthError. The statuses follow the backend README (backend/README.md).
 function toAuthError(error: unknown, status: number, code: AuthErrorCode) {
   if (isAxiosError(error) && error.response?.status === status) {
     return new AuthError(code);

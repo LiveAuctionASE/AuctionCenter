@@ -1,5 +1,11 @@
-import { test, expect, type Page } from './fixtures';
-import { makeUser, managedAuction, mockApi, sessionReply } from './apiMock';
+import { test, expect, corsHeaders, type Page } from './fixtures';
+import {
+  makeUser,
+  managedAuction,
+  mockApi,
+  sessionReply,
+  type ApiRequest,
+} from './apiMock';
 import {
   catalogueApi,
   draftLot,
@@ -7,7 +13,7 @@ import {
   mockPhotoUploads,
   pngFile,
 } from './lotHelpers';
-import type { LotPhoto } from '../src/types/access';
+import type { CatalogueLot, LotPhoto } from '../src/types/access';
 
 // A fixed time zone makes local closing times and their UTC values predictable.
 test.use({ timezoneId: 'Europe/Vienna' });
@@ -18,6 +24,32 @@ const photoOrder = (page: Page) =>
     .evaluateAll((items) =>
       items.map((item) => (item as HTMLElement).dataset.photoId),
     );
+
+// A cataloguer's backend whose session can be ended by a test and restored by
+// logging in again.
+function endingSession(uploaded: LotPhoto[], initial: CatalogueLot[] = []) {
+  const cataloguer = makeUser(['cataloguer']);
+  const session = { signedIn: true };
+  const catalogue = catalogueApi(uploaded, initial);
+  const handler = (request: ApiRequest) => {
+    if (request.path === '/auth/session')
+      return sessionReply(session.signedIn ? cataloguer : null);
+    if (request.path === '/auth/login') {
+      session.signedIn = true;
+      // Readable both as the user and as { accessToken, user }.
+      return {
+        json: { ...cataloguer, accessToken: 'new-token', user: cataloguer },
+      };
+    }
+    return catalogue(request);
+  };
+  return { session, handler };
+}
+async function logInAgain(page: Page) {
+  await page.getByLabel('Email', { exact: true }).fill('alex@example.com');
+  await page.getByLabel('Password', { exact: true }).fill('Example123!');
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+}
 
 test('cataloguers create a lot with estimates, a hidden reserve and ordered photos', async ({
   page,
@@ -316,26 +348,15 @@ test('lot closing times around daylight-saving changes are never silently shifte
 test('entries and photos survive a session that ends during a save, so the cataloguer can log in and retry', async ({
   page,
 }) => {
-  const cataloguer = makeUser(['cataloguer']);
-  let signedIn = true;
   let patches = 0;
   const uploaded: LotPhoto[] = [];
-  const catalogue = catalogueApi(uploaded, [draftLot]);
+  const { session, handler } = endingSession(uploaded, [draftLot]);
   const requests = await mockApi(page, (request) => {
-    if (request.path === '/auth/session')
-      return sessionReply(signedIn ? cataloguer : null);
-    if (request.path === '/auth/login') {
-      signedIn = true;
-      // Readable both as the user and as { accessToken, user }.
-      return {
-        json: { ...cataloguer, accessToken: 'new-token', user: cataloguer },
-      };
-    }
     if (request.method === 'PATCH' && ++patches === 1) {
-      signedIn = false;
+      session.signedIn = false;
       return { status: 401, json: { code: 'SESSION_ENDED' } };
     }
-    return catalogue(request);
+    return handler(request);
   });
   await mockPhotoUploads(page, { uploaded });
   await page.goto('/catalogue');
@@ -353,9 +374,7 @@ test('entries and photos survive a session that ends during a save, so the catal
   await edit.getByRole('button', { name: 'Save lot' }).click();
 
   await expect(page).toHaveURL(/\/login\?returnTo=%2Fcatalogue%3Flot%3Dlot-1$/);
-  await page.getByLabel('Email', { exact: true }).fill('alex@example.com');
-  await page.getByLabel('Password', { exact: true }).fill('Example123!');
-  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await logInAgain(page);
 
   await expect(page).toHaveURL(/\/catalogue\?lot=lot-1$/);
   const again = page.getByRole('form', { name: 'Edit lot', exact: true });
@@ -392,3 +411,105 @@ test('entries and photos survive a session that ends during a save, so the catal
   ).toBeVisible();
   await expect(page.getByText('Your entries were kept')).toHaveCount(0);
 });
+
+test('entries and uploaded photos survive a session that ends during a photo upload', async ({
+  page,
+}) => {
+  const uploaded: LotPhoto[] = [];
+  const { session, handler } = endingSession(uploaded);
+  const requests = await mockApi(page, handler);
+  await mockPhotoUploads(page, { uploaded });
+  // The session has ended when the second photo is uploaded.
+  let ended = false;
+  await page.route('**/api/catalogue/photos', async (route) => {
+    const body = route.request().postData() ?? '';
+    if (ended || !body.includes('filename="back.png"')) return route.fallback();
+    ended = true;
+    session.signedIn = false;
+    await route.fulfill({
+      status: 401,
+      headers: corsHeaders,
+      json: { code: 'SESSION_ENDED' },
+    });
+  });
+  await page.goto('/catalogue');
+  const form = page.getByRole('form', { name: 'Create lot', exact: true });
+  await fillLot(form, { title: 'Kept watch', reservePrice: '180' });
+  await form.getByLabel('Add photos').setInputFiles(pngFile('front.png'));
+  await expect(
+    form.getByRole('img', { name: 'Preview of photo 1' }),
+  ).toBeVisible();
+  await form.getByLabel('Add photos').setInputFiles(pngFile('back.png'));
+
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Fcatalogue$/);
+  await logInAgain(page);
+  await expect(page).toHaveURL(/\/catalogue$/);
+  const again = page.getByRole('form', { name: 'Create lot', exact: true });
+  await expect(
+    again.getByText('Your entries were kept', { exact: true }),
+  ).toBeVisible();
+  await expect(again.getByLabel('Auction', { exact: true })).toHaveValue('a1');
+  await expect(again.getByLabel('Title', { exact: true })).toHaveValue(
+    'Kept watch',
+  );
+  await expect(again.getByLabel('Reserve price (€, optional)')).toHaveValue(
+    '180',
+  );
+  expect(await photoOrder(page)).toEqual(['photo-1']);
+
+  // The failed photo can be added again and the lot saved with both.
+  await again.getByLabel('Add photos').setInputFiles(pngFile('back.png'));
+  await expect(
+    again.getByRole('img', { name: /^Preview of photo/ }),
+  ).toHaveCount(2);
+  await again.getByRole('button', { name: 'Save lot' }).click();
+  await expect(page.getByText('Lot saved.', { exact: true })).toBeVisible();
+  expect(
+    requests.find(
+      (entry) => entry.method === 'POST' && entry.path === '/catalogue/lots',
+    )?.body,
+  ).toMatchObject({
+    title: 'Kept watch',
+    reservePrice: 180,
+    photoIds: ['photo-1', 'photo-2'],
+    mainPhotoId: 'photo-1',
+  });
+});
+
+for (const screen of [
+  { name: 'desktop', width: 1280, height: 720 },
+  { name: 'phone', width: 375, height: 667 },
+]) {
+  test(`Edit scrolls to the editor and focuses it on a ${screen.name} screen, and opening the same lot again keeps unsaved changes`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(screen);
+    const lots = [1, 2, 3, 4].map((number) => ({
+      ...draftLot,
+      id: `lot-${number}`,
+      lotNumber: number,
+      title: `Watch ${number}`,
+    }));
+    await mockApi(page, catalogueApi([], lots));
+    await page.goto('/catalogue');
+    const heading = page.getByRole('heading', { name: 'Edit lot' });
+    const edit = page.getByRole('form', { name: 'Edit lot', exact: true });
+    const title = edit.getByLabel('Title', { exact: true });
+    const lastLot = page.getByRole('button', { name: 'Edit Watch 4' });
+
+    await lastLot.click();
+    await expect(heading).toBeInViewport();
+    await expect(edit.getByLabel('Auction', { exact: true })).toBeFocused();
+    await expect(title).toHaveValue('Watch 4');
+
+    await title.fill('Unsaved title');
+    await lastLot.click();
+    await expect(heading).toBeInViewport();
+    await expect(edit.getByLabel('Auction', { exact: true })).toBeFocused();
+    await expect(title).toHaveValue('Unsaved title');
+
+    await page.getByRole('button', { name: 'Edit Watch 2' }).click();
+    await expect(heading).toBeInViewport();
+    await expect(title).toHaveValue('Watch 2');
+  });
+}

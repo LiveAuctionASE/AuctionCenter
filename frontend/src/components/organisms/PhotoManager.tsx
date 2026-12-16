@@ -113,7 +113,7 @@ export function PhotoManager({
           onChange={(event) => {
             const files = [...(event.currentTarget.files ?? [])];
             event.currentTarget.value = '';
-            void state.add(files);
+            void state.add(files, event.currentTarget.form);
           }}
         />
         {error && (

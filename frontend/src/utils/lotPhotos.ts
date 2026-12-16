@@ -1,5 +1,5 @@
 import type { LotPhoto } from '../types/access';
-// The same limits are documented for the backend in docs/auth-backend-handoff.md.
+// The same limits are documented for the backend in docs/auction-api-handoff.md.
 export const photoTypes = ['image/jpeg', 'image/png', 'image/webp'];
 export const maxPhotoBytes = 5 * 1024 * 1024;
 export const maxPhotosPerLot = 10;

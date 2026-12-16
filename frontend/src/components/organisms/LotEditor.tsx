@@ -6,7 +6,7 @@ import type {
 } from '../../types/access';
 import { saveLot } from '../../services/accessService';
 import { useFormDraft } from '../../hooks/useFormDraft';
-import { useLotPhotos } from '../../hooks/useLotPhotos';
+import { useLotPhotos, type KeptPhotos } from '../../hooks/useLotPhotos';
 import { localTimeZone } from '../../utils/auctionForm';
 import { localDateTime } from '../../utils/localTime';
 import { lotErrors, lotInput } from '../../utils/lotForm';
@@ -67,6 +67,10 @@ function startValues(lot?: CatalogueLot, draft?: Values): Values {
   };
 }
 // Photos are not form fields, so a kept draft stores them as JSON.
+const photoDraft = ({ photos, mainPhotoId }: KeptPhotos) => ({
+  photoList: JSON.stringify(photos),
+  mainPhotoId: mainPhotoId ?? '',
+});
 function startPhotos(lot?: CatalogueLot, draft?: Values) {
   try {
     const kept: unknown = JSON.parse(draft?.photoList ?? 'null');
@@ -96,7 +100,17 @@ export function LotEditor({
     photos: startPhotos(lot, draft),
   }));
   const values = start.values;
-  const photos = useLotPhotos(start.photos.photos, start.photos.main);
+  // A session can also end during a photo upload; keep the entries then too.
+  const photos = useLotPhotos(
+    start.photos.photos,
+    start.photos.main,
+    (error, kept, form) =>
+      keepIfSessionEnded(
+        error,
+        new FormData(form ?? undefined),
+        photoDraft(kept),
+      ),
+  );
   const context = {
     lotId: lot?.id,
     auctions,
@@ -118,10 +132,7 @@ export function LotEditor({
           clear();
           onSaved();
         } catch (error) {
-          keepIfSessionEnded(error, data, {
-            photoList: JSON.stringify(photos.photos),
-            mainPhotoId: photos.mainPhotoId ?? '',
-          });
+          keepIfSessionEnded(error, data, photoDraft(photos));
           throw error;
         }
       }}

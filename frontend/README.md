@@ -3,7 +3,7 @@
 React, TypeScript, and Vite application for LiveBid Auction Center. This setup
 provides the shared layout, API-backed auction and lot pages, authentication,
 account settings, staff permissions and auction access workflows.
-Backend setup and authentication/account/admin APIs are documented in [the backend README](../backend/README.md). Remaining auction and staff API contracts are in [the backend handoff](../docs/auth-backend-handoff.md).
+Backend setup and authentication/account/admin APIs are documented in [the backend README](../backend/README.md). Remaining auction and staff API contracts are in [the backend handoff](../docs/auction-api-handoff.md).
 Authentication, account/admin APIs and local recovery email are integrated. Auction/catalogue/bidding services, the second application and the live bidding engine remain team work.
 
 ## Local setup
@@ -161,7 +161,7 @@ Roles are `bidder`, `cataloguer`, `auction-manager`, and `admin`; the correspond
 - Registered bidders can raise disputes and see outcomes.
 - Forgot/reset password pages use API endpoints; expiry, single use and actual email delivery belong to the backend.
 
-Completed authentication/account/admin APIs and Mailpit recovery are documented in [the backend README](../backend/README.md). The [remaining backend handoff](../docs/auth-backend-handoff.md) covers missing auction, catalogue, approval, bidding and dispute APIs, their permission rules and acceptance criteria. This checkout does not contain the second application.
+Completed authentication/account/admin APIs and Mailpit recovery are documented in [the backend README](../backend/README.md). The [remaining backend handoff](../docs/auction-api-handoff.md) covers missing auction, catalogue, approval, bidding and dispute APIs, their permission rules and acceptance criteria. This checkout does not contain the second application.
 
 ## Atomic Design
 
