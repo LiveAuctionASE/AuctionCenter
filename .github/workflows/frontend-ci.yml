@@ -45,6 +45,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Browser acceptance tests (mocked API)
         run: npm run test:e2e
+      - name: Browser demo tests (no backend)
+        run: npm run test:demo
       - name: Save quality and test reports
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -97,10 +99,50 @@ jobs:
         if: ${{ always() }}
         run: docker compose down
 
+  integration:
+    name: Frontend real backend
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Generate isolated local backend credentials
+        run: node backend/scripts/setup-local-env.mjs
+      - name: Start real services and database
+        run: docker compose -f backend/docker-compose.yml up --build --wait --wait-timeout 180 -d
+      - name: Browser acceptance against real API and Mailpit
+        run: npm run test:backend
+        working-directory: frontend
+      - name: Integration diagnostics
+        if: ${{ failure() }}
+        run: docker compose -f backend/docker-compose.yml logs --tail=100 users-service api-gateway postgres
+      - name: Save integration failure reports
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-backend-reports-${{ github.sha }}
+          path: frontend/test-results/backend/
+          retention-days: 14
+      - name: Stop integration services
+        if: ${{ always() }}
+        run: docker compose -f backend/docker-compose.yml down
+
   quality-gate:
     name: Frontend quality gate
     if: ${{ always() }}
-    needs: [checks, docker]
+    needs: [checks, docker, integration]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -108,7 +150,10 @@ jobs:
         env:
           CHECKS_RESULT: ${{ needs.checks.result }}
           DOCKER_RESULT: ${{ needs.docker.result }}
+          INTEGRATION_RESULT: ${{ needs.integration.result }}
         run: |
           printf '## Frontend quality gate\n\n| Check | Result |\n| --- | --- |\n| Lint, format, duplication, tests, build | %s |\n| Docker build and smoke tests | %s |\n' "$CHECKS_RESULT" "$DOCKER_RESULT" >> "$GITHUB_STEP_SUMMARY"
           test "$CHECKS_RESULT" = success
           test "$DOCKER_RESULT" = success
+          printf '| Real backend browser tests | %s |\n' "$INTEGRATION_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          test "$INTEGRATION_RESULT" = success

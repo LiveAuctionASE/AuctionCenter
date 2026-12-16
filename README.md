@@ -29,7 +29,12 @@ npm run dev
 ```
 
 Open the address printed by Vite, normally <http://localhost:5173>.
-The Home, Auctions, Login, and not-found placeholder pages work without the backend.
+The public layout and forms render without the backend. Auction reads and account/staff
+operations require the API. See [the backend README](backend/README.md)
+for the working authentication/account setup and [the remaining backend API handoff](docs/auth-backend-handoff.md)
+for auction, bidding and staff workflow requirements.
+For manual testing without a backend, use the development-only
+[website demo mode](frontend/README.md#test-directly-in-the-website-without-a-backend).
 
 See [frontend setup and structure](frontend/README.md) for environment settings,
 Atomic Design conventions, checks, and acceptance tests.

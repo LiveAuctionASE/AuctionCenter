@@ -1,4 +1,6 @@
+import { apiErrorMessage, apiFieldErrors } from '../utils/apiError';
 import { useState, type FormEvent } from 'react';
+import { useAuth } from '../hooks/useAuth';
 import { Link, useSearchParams } from 'react-router';
 import { Button } from '../components/atoms/Button';
 import { PageHeading } from '../components/atoms/PageHeading';
@@ -8,7 +10,7 @@ import { AuthError, resetPassword } from '../services/authService';
 import {
   confirmPasswordError,
   focusFirstInvalid,
-  minPasswordLength,
+  passwordHint,
   newPasswordError,
 } from '../utils/validation';
 
@@ -17,8 +19,10 @@ type Status = 'idle' | 'submitting' | 'done' | 'invalid-link' | 'failed';
 
 // Opened from the link in the reset email: /reset-password?token=...
 export function ResetPasswordPage() {
+  const { refresh } = useAuth();
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
+  const [failure, setFailure] = useState<string>();
   const [errors, setErrors] = useState<ResetErrors>({});
   const [status, setStatus] = useState<Status>(token ? 'idle' : 'invalid-link');
 
@@ -44,8 +48,13 @@ export function ResetPasswordPage() {
     setStatus('submitting');
     try {
       await resetPassword({ token, password });
+      await refresh();
       setStatus('done');
     } catch (error) {
+      const fields = apiFieldErrors(error, ['password']);
+      setErrors(fields);
+      focusFirstInvalid(form, fields);
+      setFailure(apiErrorMessage(error));
       setStatus(
         error instanceof AuthError && error.code === 'invalid-token'
           ? 'invalid-link'
@@ -89,14 +98,14 @@ export function ResetPasswordPage() {
       <form className="form" noValidate onSubmit={handleSubmit}>
         {status === 'failed' && (
           <Alert tone="error" title="Password not changed">
-            <p>Something went wrong. Please try again.</p>
+            <p>{failure}</p>
           </Alert>
         )}
         <TextField
           name="password"
           type="password"
           label="New password"
-          hint={`At least ${minPasswordLength} characters.`}
+          hint={passwordHint}
           autoComplete="new-password"
           error={errors.password}
           onChange={() => clearError('password')}

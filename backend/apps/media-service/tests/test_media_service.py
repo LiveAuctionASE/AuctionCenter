@@ -1,4 +1,5 @@
 from io import BytesIO
+from uuid import uuid4
 
 import pytest
 
@@ -16,6 +17,7 @@ def test_upload_removes_file_when_persistence_fails(tmp_path):
             content_type="text/plain",
             storage_dir=tmp_path,
             persist_metadata=failing_repository,
+            created_by=uuid4(),
         )
 
     assert list(tmp_path.iterdir()) == []

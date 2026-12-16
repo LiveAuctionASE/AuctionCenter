@@ -26,4 +26,6 @@ def test_media_files_migration():
                 "content_type",
                 "size_bytes",
                 "uploaded_at",
+                "status",
+                "created_by",
             }

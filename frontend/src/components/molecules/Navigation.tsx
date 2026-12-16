@@ -1,3 +1,4 @@
+import { LogoutButton } from './LogoutButton';
 import { NavLink } from 'react-router';
 import { isNavItemVisible, navItems } from '../../config/navigation';
 import type { User } from '../../types/auth';
@@ -8,7 +9,7 @@ type NavigationProps = {
   label?: string;
   isOpen?: boolean;
   onNavigate?: () => void;
-  onLogout?: () => void;
+  onLogout?: () => Promise<void>;
 };
 
 export function Navigation({
@@ -36,9 +37,7 @@ export function Navigation({
       {user && (
         <>
           <span className="nav-user">Signed in as {user.name}</span>
-          <button type="button" className="link-button" onClick={onLogout}>
-            Log out
-          </button>
+          <LogoutButton onLogout={onLogout} />
         </>
       )}
     </nav>
