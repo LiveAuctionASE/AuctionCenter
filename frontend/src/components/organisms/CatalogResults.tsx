@@ -16,6 +16,36 @@ function countText(count: number) {
   if (count === 0) return 'No lots found.';
   return count === 1 ? '1 lot found.' : `${count} lots found.`;
 }
+// Sorting never hides lots, so it does not count as a filter here.
+function isFiltered({ search, auctionId, minPrice, maxPrice }: CatalogFilters) {
+  return Boolean(search || auctionId || minPrice || maxPrice);
+}
+function NoLots({
+  filtered,
+  onShowAll,
+}: {
+  filtered: boolean;
+  onShowAll: () => void;
+}) {
+  if (!filtered)
+    return (
+      <EmptyState title="No public lots yet">
+        <p>Lots appear here once their auction is published.</p>
+      </EmptyState>
+    );
+  return (
+    <EmptyState
+      title="No lots match your search"
+      action={
+        <Button variant="secondary" onClick={onShowAll}>
+          Show all lots
+        </Button>
+      }
+    >
+      <p>Try other words, a wider price range or another auction.</p>
+    </EmptyState>
+  );
+}
 export function CatalogResults({
   filters,
   auctions,
@@ -44,16 +74,7 @@ export function CatalogResults({
         </Alert>
       )}
       {data?.length === 0 && (
-        <EmptyState
-          title="No lots match your search"
-          action={
-            <Button variant="secondary" onClick={onShowAll}>
-              Show all lots
-            </Button>
-          }
-        >
-          <p>Try other words, a wider price range or another auction.</p>
-        </EmptyState>
+        <NoLots filtered={isFiltered(filters)} onShowAll={onShowAll} />
       )}
       {data && data.length > 0 && (
         <div className="card-grid">

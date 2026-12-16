@@ -14,15 +14,21 @@ import { SelectField } from '../molecules/SelectField';
 function formFor(key: string, applied: Filters) {
   return { key, values: applied, errors: filterErrors(applied) };
 }
+function unknownAuctionLabel(auctions?: Auction[], failed?: boolean) {
+  if (auctions) return 'Auction not available';
+  return failed ? 'Selected auction' : 'Loading auctions…';
+}
 // The applied filters come from the address bar. The form keeps its own copy
 // while the visitor types, and takes the address again after Back/Forward.
 export function CatalogFilters({
   applied,
   auctions,
+  auctionsFailed,
   onApply,
 }: {
   applied: Filters;
   auctions?: Auction[];
+  auctionsFailed?: boolean;
   onApply: (filters: Filters) => void;
 }) {
   const key = JSON.stringify(applied);
@@ -46,6 +52,11 @@ export function CatalogFilters({
     if (!nextErrors[invalid]) return onApply(next);
     const input = event.currentTarget.elements.namedItem(invalid);
     if (input instanceof HTMLElement) input.focus();
+  }
+  // The address may already have no filters, so also reset what was typed.
+  function clear() {
+    setForm(formFor(key, defaultFilters));
+    onApply(defaultFilters);
   }
   return (
     <form
@@ -73,7 +84,7 @@ export function CatalogFilters({
         ))}
         {!knownAuction && (
           <option value={values.auctionId}>
-            {auctions ? 'Auction not available' : 'Loading auctions…'}
+            {unknownAuctionLabel(auctions, auctionsFailed)}
           </option>
         )}
       </SelectField>
@@ -100,7 +111,7 @@ export function CatalogFilters({
       </SelectField>
       <div className="button-row catalog-wide">
         <Button type="submit">Search</Button>
-        <Button variant="secondary" onClick={() => onApply(defaultFilters)}>
+        <Button variant="secondary" onClick={clear}>
           Clear all
         </Button>
       </div>

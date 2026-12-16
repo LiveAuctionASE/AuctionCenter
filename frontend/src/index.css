@@ -336,6 +336,9 @@ tbody tr:last-child td {
   gap: var(--space-md);
   margin-bottom: var(--space-lg);
 }
+.alert + .catalog-filters {
+  margin-top: var(--space-md);
+}
 .catalog-wide {
   grid-column: 1 / -1;
 }
