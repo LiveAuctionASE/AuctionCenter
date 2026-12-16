@@ -215,6 +215,9 @@ test('website cataloguing and publication use the same persistent demo data', as
       exact: true,
     }),
   ).toBeVisible();
+  // Lots that are not published never appear in the public search.
+  await page.goto('/lots?search=lounge');
+  await expect(page.getByText('No lots match your search')).toBeVisible();
   await switchAccount(page, 'auction-manager');
   await page.goto('/management/auctions/a3');
   await page
@@ -226,6 +229,10 @@ test('website cataloguing and publication use the same persistent demo data', as
     .click();
   await expect(
     page.getByText('Status: published', { exact: true }),
+  ).toBeVisible();
+  await page.goto('/lots?search=lounge');
+  await expect(
+    page.getByRole('link', { name: 'Prepared lounge chair' }),
   ).toBeVisible();
   await page.goto('/auctions/a3');
   await expect(

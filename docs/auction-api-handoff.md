@@ -22,6 +22,7 @@ Owner: auction/catalogue backend team, with public gateway routing.
 | GET `/auctions`          | 200 `Auction[]` | Published public auctions only             |
 | GET `/auctions/:id`      | 200 `Auction`   | 404 when unavailable                       |
 | GET `/auctions/:id/lots` | 200 `Lot[]`     | Only public lots belonging to this auction |
+| GET `/lots`              | 200 `Lot[]`     | Search published lots; see below           |
 | GET `/lots/:lotId`       | 200 `Lot`       | 404 when unavailable                       |
 
 Types are maintained in [auction.ts](../frontend/src/types/auction.ts):
@@ -48,6 +49,8 @@ type Lot = {
 ```
 
 Frontend consumers: `/auctions`, `/auctions/:id`, `/lots/:lotId` and [auctionService.ts](../frontend/src/services/auctionService.ts). Draft auctions/lots must not leak through public reads.
+
+**Lot search** (`GET /lots`, public, no login; used by the FE-07 `/lots` page). Query parameters, all optional: `search` (up to 100 characters) matches lots whose title or description contains every word, ignoring case and accents. `auctionId` limits results to one public auction; an unknown or non-public auction returns an empty list, not an error. `minPrice` and `maxPrice` filter the starting price, both limits included; they are numbers of 0 or more with at most two decimals, and `minPrice` must not be above `maxPrice`. `sort` is `closing` (closing time, soonest first; the default), `price-asc`, `price-desc` or `title` (A to Z); ties are ordered by closing time, then title. Reject invalid prices, a reversed range or an unknown `sort` with 422 `INVALID_INPUT`. Build results from the same public field list as `GET /lots/:lotId`, so `reservePrice` and preparation status never appear. Filtering by the current (live) price belongs to the bidding feature. `frontend/src/demo/catalogSearch.ts` shows the expected matching and order.
 
 ## 2. Versioned terms and per-auction bidder approval
 

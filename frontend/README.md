@@ -105,6 +105,7 @@ Shared Git ignore rules live in the repository root `.gitignore`.
 | `/auctions`                            | List of auctions                                                 |
 | `/auctions/:auctionId`                 | Auction details and its lots                                     |
 | `/auctions/:auctionId/lots/:lotId`     | Lot details: image, description, price, closing                  |
+| `/lots`                                | Search public lots by text, auction and starting price, sorted   |
 | `/login`                               | Login                                                            |
 | `/register`                            | Register a new account                                           |
 | `/forgot-password`                     | Request a password reset link                                    |
@@ -170,6 +171,8 @@ Keep primitives in `atoms/` (`Button`, `Input`, `Select`, `TextArea`), labelled 
 ## Auctions and lots
 
 Public auction/lot requests use the real API by default. A 404 resolves to a not-found page; other failures show a retry action. To preview the existing fixtures without the backend, explicitly set `VITE_USE_SAMPLE_AUCTIONS=true` in `.env.local`; this only works in development. It does not simulate authentication or staff operations. Keep it false when checking backend integration so IDs and registration state refer to real auctions.
+
+**Search lots** (`/lots`) searches the titles and descriptions of all public lots, filters by auction and starting-price range, and sorts by closing time, starting price or title. Every choice is kept in the address (for example `/lots?search=watch&maxPrice=1500&sort=price-desc`), so reloading, sharing the link and Back/Forward show the same search. Only non-default values appear in the address. Price ranges are checked before searching. The page always calls `GET /lots` (also with `VITE_USE_SAMPLE_AUCTIONS=true`); demo mode answers it. Rules are in `utils/catalogSearch.ts`; the demo's matching and sorting, which the backend should copy, is in `demo/catalogSearch.ts`.
 
 The BidForm is a basic approved-bidder entry point. Live bidding, current bid streams, proxy bidding and the full bidding engine belong to the bidding feature.
 
