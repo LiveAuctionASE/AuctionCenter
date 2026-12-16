@@ -221,16 +221,62 @@ and direct pushes. Workflow files alone do not enable these GitHub settings.
 
 ## Backend CI
 
-[Backend CI](.github/workflows/backend-ci.yml) runs on every pull request, on
-pushes to `main`, and on manual dispatch. The job is named **Backend checks**.
-It installs the backend, then runs lint, unit tests, end-to-end tests against
-PostgreSQL 16, and the production build.
+[Backend CI](.github/workflows/backend-ci.yml) runs on every pull request, on pushes to `main`, and on manual dispatch.
 
-End-to-end tests use a database started by the workflow. They do not read a
-local `.env` file. The database password in that workflow is only for CI.
+### Backend checks (Node.js 24 / NestJS)
 
-To block a merge until those tests pass, a repository administrator opens
-**Settings → Branches → Branch protection** for `main` and requires the status
-check **Backend checks**. The workflow file does not turn that setting on by
-itself. Direct pushes to `main` should stay disabled, so the check runs on the
-pull request before merge.
+- Dependency installation using `npm ci`.
+- Static code analysis using Oxlint.
+- Cyclomatic complexity limit: 20.
+- Maximum nesting depth: 4.
+- Formatting validation using Prettier.
+- Code duplication analysis using jscpd (maximum 5%).
+- Unit tests with coverage reporting.
+- End-to-end tests using PostgreSQL 16.
+- Production build verification.
+- API and database smoke tests.
+
+### Media Service checks (Python 3.14 / FastAPI)
+
+- Python dependency installation.
+- Ruff linting and formatting checks.
+- Code duplication analysis using jscpd (maximum 5%).
+- PostgreSQL database setup and migrations.
+- Automated tests with pytest and coverage reporting.
+- Media Service API smoke tests.
+
+### Backend Docker
+
+Docker validation runs after the Backend and Media Service checks succeed.
+
+The CI pipeline:
+
+- Builds versioned Docker images for the API Gateway and Users Service.
+- Tags images using the Git commit SHA.
+- Starts PostgreSQL, Mailpit, Users Service, and API Gateway with Docker Compose.
+- Runs container smoke tests.
+- Uploads the versioned backend images as CI artifacts.
+
+### Backend quality gate
+
+The **Backend quality gate** requires all of the following jobs to pass:
+
+- Backend checks.
+- Media Service checks.
+- Backend Docker build and container smoke tests.
+
+Failed or skipped required jobs cause the quality gate to fail.
+
+Test results, coverage reports, duplication reports, application logs, and Docker image artifacts are retained by GitHub Actions for 14 days.
+
+Coverage reports are used to identify testing gaps rather than as the sole measure of test quality.
+
+### Branch protection
+
+To protect `main`, a repository administrator should require the following status checks:
+
+- Frontend quality gate.
+- Backend quality gate.
+
+Pull requests should also require approval from at least one other team member before merging. Workflow files alone do not enable these GitHub repository settings.
+
