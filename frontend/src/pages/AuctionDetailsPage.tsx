@@ -2,13 +2,13 @@ import { AuctionAccessPanel } from '../components/organisms/AuctionAccessPanel';
 import { Link, useParams } from 'react-router';
 import { PageHeading } from '../components/atoms/PageHeading';
 import { Alert } from '../components/molecules/Alert';
+import { AuctionSchedule } from '../components/molecules/AuctionSchedule';
 import { EmptyState } from '../components/molecules/EmptyState';
 import { LoadingState } from '../components/molecules/LoadingState';
 import { LotCard } from '../components/molecules/LotCard';
 import { Section } from '../components/molecules/Section';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { getAuction, getAuctionLots } from '../services/auctionService';
-import { formatDateTime } from '../utils/format';
 
 async function loadAuctionWithLots(auctionId: string) {
   const [auction, lots] = await Promise.all([
@@ -52,20 +52,7 @@ export function AuctionDetailsPage() {
       </Link>
       <PageHeading>{auction.title}</PageHeading>
       <p>{auction.description}</p>
-      <dl className="details">
-        <dt>Starts</dt>
-        <dd>
-          <time dateTime={auction.startsAt}>
-            {formatDateTime(auction.startsAt)}
-          </time>
-        </dd>
-        <dt>Ends</dt>
-        <dd>
-          <time dateTime={auction.endsAt}>
-            {formatDateTime(auction.endsAt)}
-          </time>
-        </dd>
-      </dl>
+      <AuctionSchedule auction={auction} />
 
       <AuctionAccessPanel auctionId={auctionId} />
       <Section title={`Lots (${lots.length})`}>

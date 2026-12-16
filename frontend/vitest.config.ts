@@ -17,6 +17,7 @@ export default defineConfig({
           'src/utils/access.ts',
           'src/utils/bidding.ts',
           'src/utils/lotForm.ts',
+          'src/utils/auctionForm.ts',
           'src/services/apiClient.ts',
           'src/services/authService.ts',
         ].map((path) => [

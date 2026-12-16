@@ -2,6 +2,7 @@ import { apiClient } from './apiClient';
 import type {
   AccountAccess,
   AdminAccount,
+  AuctionInput,
   AuctionRegistration,
   AuctionTerms,
   BidReceipt,
@@ -65,6 +66,19 @@ export async function getMyDisputes(id: string) {
 }
 export async function getManagedAuctions() {
   return (await apiClient.get<ManagedAuction[]>('/management/auctions')).data;
+}
+export async function saveAuction(
+  id: string | undefined,
+  details: AuctionInput,
+) {
+  return (
+    id
+      ? await apiClient.patch<ManagedAuction>(
+          `/management/auctions/${idPath(id)}`,
+          details,
+        )
+      : await apiClient.post<ManagedAuction>('/management/auctions', details)
+  ).data;
 }
 export async function publishAuction(id: string) {
   return (

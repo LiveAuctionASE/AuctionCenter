@@ -94,6 +94,8 @@ Owner: auction/catalogue backend team. Types are maintained in [access.ts](../fr
 | POST `/catalogue/lots`                                         | `LotInput`        | 201 `CatalogueLot`; cataloguer; draft auction only                              |
 | PATCH `/catalogue/lots/:lotId`                                 | `LotInput`        | 200 `CatalogueLot`; cataloguer; unpublished lot in a draft auction              |
 | GET `/management/auctions`                                     | none              | 200 `ManagedAuction[]`; auction-manager                                         |
+| POST `/management/auctions`                                    | `AuctionInput`    | 201 `ManagedAuction` with status `draft`; auction-manager                       |
+| PATCH `/management/auctions/:id`                               | `AuctionInput`    | 200 `ManagedAuction`; draft only, else 409 `ALREADY_PUBLISHED`; auction-manager |
 | GET `/management/auctions/:id/terms`                           | none              | 200 `AuctionTerms` or JSON `null`; auction-manager; supports draft auctions     |
 | PUT `/management/auctions/:id/terms`                           | `{text}`          | 200 `AuctionTerms`; draft auction; server assigns a new opaque version          |
 | POST `/management/auctions/:id/publish`                        | none              | 200 `ManagedAuction`; auction-manager                                           |
@@ -112,11 +114,18 @@ type LotInput = {
   closesAt: string;
   status: "draft" | "ready";
 };
+type AuctionInput = {
+  title: string;
+  description: string;
+  startsAt: string; // UTC ISO 8601
+  endsAt: string; // UTC ISO 8601
+};
 ```
 
 Required server behavior:
 
 - Supply at least one draft auction through an auction-team creation/seed procedure. Auction creation is not exposed by the current frontend, and no create-auction endpoint contract is proposed here.
+- Auction creation and editing (FE-05: `/management/auctions/new` and `/management/auctions/:id/edit`) use `POST /management/auctions` and `PATCH /management/auctions/:id`. Always create auctions as `draft`, and never accept `id`, `status` or `lotCount` from the body. Reject missing text, or an `endsAt` that is not after `startsAt`, with 422. Only draft auctions can be edited; otherwise return 409 `ALREADY_PUBLISHED`. Once these endpoints exist, they replace the seed-only setup above. Lot scheduling and publication checks belong to FE-09.
 - Validate positive integer lot numbers, uniqueness per auction, complete text, finite positive two-decimal prices, valid UTC timestamps and closing times within the auction schedule.
 - Reject edits outside the allowed lifecycle with 409. Publish only after validating required terms, ready lots and times; publish the auction and its lots atomically.
 - Published terms are immutable in this UI. If another tool changes them, invalidate previous approval and require acceptance of the new version.

@@ -143,6 +143,31 @@ function saveTerms(ctx: DemoContext, auctionId: string) {
   ctx.state.terms[auctionId] = terms;
   return terms;
 }
+function saveAuction(ctx: DemoContext, auctionId?: string) {
+  requireUser(ctx, ['auction-manager']);
+  const existing = auctionId ? auctionFor(ctx, auctionId) : undefined;
+  if (existing) check(existing.status === 'draft', 409, 'ALREADY_PUBLISHED');
+  const startsAt = Date.parse(value(ctx, 'startsAt'));
+  const endsAt = Date.parse(value(ctx, 'endsAt'));
+  check(
+    value(ctx, 'title') &&
+      value(ctx, 'description') &&
+      Number.isFinite(startsAt) &&
+      Number.isFinite(endsAt) &&
+      endsAt > startsAt,
+  );
+  const details = {
+    title: value(ctx, 'title'),
+    description: value(ctx, 'description'),
+    startsAt: new Date(startsAt).toISOString(),
+    endsAt: new Date(endsAt).toISOString(),
+  };
+  const id = existing?.id ?? crypto.randomUUID();
+  if (existing) Object.assign(existing, details);
+  else
+    ctx.state.auctions.push({ ...details, id, status: 'draft', lotCount: 0 });
+  return auctionList(ctx).find((auction) => auction.id === id);
+}
 function publish(ctx: DemoContext, auctionId: string) {
   requireUser(ctx, ['auction-manager']);
   const auction = auctionFor(ctx, auctionId);
@@ -294,6 +319,16 @@ export const auctionRoutes: DemoRoute[] = [
       requireUser(ctx, ['auction-manager']);
       return auctionList(ctx);
     },
+  },
+  {
+    method: 'post',
+    path: /^\/management\/auctions$/,
+    handle: (ctx) => saveAuction(ctx),
+  },
+  {
+    method: 'patch',
+    path: /^\/management\/auctions\/([^/]+)$/,
+    handle: (ctx, m) => saveAuction(ctx, m[1]),
   },
   {
     method: 'get',
