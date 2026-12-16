@@ -8,7 +8,7 @@ services:
       - .env
 
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
 
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -25,8 +25,8 @@ services:
     container_name: auctioncenter-mailpit
     restart: unless-stopped
     ports:
-      - "1025:1025"
-      - "8025:8025"
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
 
   users-service:
     build:
@@ -53,7 +53,7 @@ services:
       WEB_APP_ORIGIN: ${WEB_APP_ORIGIN:-http://localhost:5173}
       COOKIE_SECURE: "false"
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
     depends_on:
       postgres:
         condition: service_healthy
@@ -87,7 +87,7 @@ services:
       USERS_SERVICE_TIMEOUT_MS: "5000"
       WEB_APP_ORIGIN: ${WEB_APP_ORIGIN:-http://localhost:5173}
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       users-service:
         condition: service_healthy
