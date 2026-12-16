@@ -19,7 +19,8 @@ export type User = {
   roles: Role[];
   status: AccountStatus;
 };
-export type Session = { user: User | null; csrfToken: string };
+export type Session = { user: User | null };
+export type AuthResponse = { accessToken: string; user: User };
 export type LoginDetails = { email: string; password: string };
 export type RegisterDetails = LoginDetails & { name: string };
 export type ResetPasswordDetails = { token: string; password: string };

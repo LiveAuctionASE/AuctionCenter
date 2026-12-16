@@ -1,3 +1,4 @@
+import { apiErrorMessage, apiFieldErrors } from '../utils/apiError';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { safeReturnTo } from '../utils/access';
@@ -9,9 +10,10 @@ import { useAuth } from '../hooks/useAuth';
 import { AuthError } from '../services/authService';
 import {
   confirmPasswordError,
+  nameError,
   emailError,
   focusFirstInvalid,
-  minPasswordLength,
+  passwordHint,
   newPasswordError,
 } from '../utils/validation';
 
@@ -45,7 +47,7 @@ export function RegisterPage() {
     const password = String(data.get('password') ?? '');
     const confirmPassword = String(data.get('confirmPassword') ?? '');
     const nextErrors: RegisterErrors = {
-      name: name ? undefined : 'Enter your name.',
+      name: nameError(name),
       email: emailError(email),
       password: newPasswordError(password),
       confirmPassword: confirmPasswordError(password, confirmPassword),
@@ -59,10 +61,13 @@ export function RegisterPage() {
       await register({ name, email, password });
       navigate(safeReturnTo(search.get('returnTo')), { replace: true });
     } catch (error) {
+      const fields = apiFieldErrors(error, ['name', 'email', 'password']);
+      setErrors(fields);
+      focusFirstInvalid(form, fields);
       setFormError(
         error instanceof AuthError && error.code === 'email-taken'
           ? 'An account with this email already exists. Log in or use another email.'
-          : 'Something went wrong. Please try again.',
+          : apiErrorMessage(error),
       );
       setIsSubmitting(false);
     }
@@ -99,7 +104,7 @@ export function RegisterPage() {
           name="password"
           type="password"
           label="Password"
-          hint={`At least ${minPasswordLength} characters.`}
+          hint={passwordHint}
           autoComplete="new-password"
           error={errors.password}
           onChange={() => clearError('password')}

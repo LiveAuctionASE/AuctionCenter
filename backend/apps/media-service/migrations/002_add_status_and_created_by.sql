@@ -1,0 +1,3 @@
+ALTER TABLE public.media_files
+ADD COLUMN IF NOT EXISTS status VARCHAR(16) NOT NULL DEFAULT 'active',
+ADD COLUMN IF NOT EXISTS created_by UUID;

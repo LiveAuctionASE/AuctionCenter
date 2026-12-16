@@ -3,7 +3,6 @@ import type { Role, User } from '../types/auth';
 import type { DemoAccount, DemoState } from './types';
 export const demoStorageKey = 'livebid.demo.v1';
 const sessionKey = 'livebid.demo.session';
-const csrfKey = 'livebid.demo.csrf';
 export const demoPassword = 'Demo1234!';
 // Only a comparison digest for made-up demo credentials. Never a production password implementation.
 export async function demoDigest(password: string) {
@@ -35,18 +34,9 @@ export function startSession(account: DemoAccount, sessions: Storage) {
     sessionKey,
     JSON.stringify({ id: account.id, version: account.sessionVersion }),
   );
-  rotateCsrf(sessions);
 }
 export function endSession(sessions: Storage) {
   sessions.removeItem(sessionKey);
-  rotateCsrf(sessions);
-}
-export function rotateCsrf(sessions: Storage) {
-  sessions.setItem(csrfKey, crypto.randomUUID());
-}
-export function csrf(sessions: Storage) {
-  if (!sessions.getItem(csrfKey)) rotateCsrf(sessions);
-  return sessions.getItem(csrfKey)!;
 }
 export async function seedDemo(now: number): Promise<DemoState> {
   const hash = await demoDigest(demoPassword);

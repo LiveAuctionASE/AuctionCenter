@@ -28,9 +28,10 @@ export const managedAuction = {
 };
 export type ApiRequest = {
   path: string;
+  query: Record<string, string>;
   method: string;
   body: Record<string, unknown>;
-  csrf?: string;
+  authorization?: string;
 };
 type Reply = { status?: number; json?: unknown };
 export async function mockApi(
@@ -46,9 +47,10 @@ export async function mockApi(
     }
     const entry = {
       path: new URL(request.url()).pathname.replace('/api', ''),
+      query: Object.fromEntries(new URL(request.url()).searchParams),
       method: request.method(),
       body: (request.postDataJSON() ?? {}) as Record<string, unknown>,
-      csrf: request.headers()['x-csrf-token'],
+      authorization: request.headers().authorization,
     };
     received.push(entry);
     const reply = handler(entry);
@@ -65,5 +67,5 @@ export async function mockApi(
   return received;
 }
 export function sessionReply(user: User | null) {
-  return { json: { user, csrfToken: 'test-csrf' } };
+  return { json: { user } };
 }

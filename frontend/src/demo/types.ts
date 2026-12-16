@@ -31,6 +31,7 @@ export type DemoState = {
 export type DemoContext = {
   state: DemoState;
   body: Record<string, unknown>;
+  query: Record<string, string | number>;
   sessions: Storage;
   now: number;
 };

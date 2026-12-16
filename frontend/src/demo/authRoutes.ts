@@ -2,7 +2,6 @@ import { roles } from '../types/auth';
 import { emailError, newPasswordError } from '../utils/validation';
 import { check, password, requireUser, value } from './http';
 import {
-  csrf,
   currentAccount,
   demoDigest,
   endSession,
@@ -45,21 +44,20 @@ async function register(ctx: DemoContext) {
   };
   ctx.state.accounts.push(account);
   startSession(account, ctx.sessions);
-  return publicUser(account);
+  return { accessToken: crypto.randomUUID(), user: publicUser(account) };
 }
 async function login(ctx: DemoContext) {
   const account = ctx.state.accounts.find(
     (item) => item.email === value(ctx, 'email').toLowerCase(),
   );
   check(
-    account &&
-      account.status === 'active' &&
-      account.passwordHash === (await demoDigest(password(ctx))),
+    account && account.passwordHash === (await demoDigest(password(ctx))),
     401,
     'INVALID_CREDENTIALS',
   );
+  check(account.status === 'active', 401, 'ACCOUNT_DISABLED');
   startSession(account, ctx.sessions);
-  return publicUser(account);
+  return { accessToken: crypto.randomUUID(), user: publicUser(account) };
 }
 async function updateProfile(ctx: DemoContext) {
   const account = await verifyPassword(ctx);
@@ -161,7 +159,6 @@ export const authRoutes: DemoRoute[] = [
       const account = currentAccount(ctx.state, ctx.sessions);
       return {
         user: account ? publicUser(account) : null,
-        csrfToken: csrf(ctx.sessions),
       };
     },
   },
@@ -187,7 +184,15 @@ export const authRoutes: DemoRoute[] = [
     path: /^\/admin\/accounts$/,
     handle: (ctx) => {
       requireUser(ctx, ['admin']);
-      return ctx.state.accounts.map(publicUser);
+      const search = String(ctx.query.search ?? '').toLowerCase();
+      const page = Number(ctx.query.page ?? 1);
+      const limit = Number(ctx.query.limit ?? 100);
+      return ctx.state.accounts
+        .filter((account) =>
+          `${account.name} ${account.email}`.toLowerCase().includes(search),
+        )
+        .slice((page - 1) * limit, page * limit)
+        .map(publicUser);
     },
   },
   {

@@ -1,9 +1,11 @@
 import { Link, useParams } from 'react-router';
 import { PageHeading } from '../components/atoms/PageHeading';
 import { DataState } from '../components/molecules/DataState';
+import { PageNotice } from '../components/molecules/PageNotice';
 import { Section } from '../components/molecules/Section';
 import { TextAreaField } from '../components/molecules/TextAreaField';
 import { ActionForm } from '../components/organisms/ActionForm';
+import { AuctionDetailsSection } from '../components/organisms/AuctionDetailsSection';
 import { RegistrationReview } from '../components/organisms/RegistrationReview';
 import { DisputeReview } from '../components/organisms/DisputeReview';
 import {
@@ -38,6 +40,7 @@ export function ManageAuctionPage() {
     <>
       <Link to="/management">Back to management</Link>
       <PageHeading>{data?.auction?.title ?? 'Manage auction'}</PageHeading>
+      <PageNotice />
       <DataState
         loading={result.isLoading}
         error={result.error}
@@ -47,6 +50,7 @@ export function ManageAuctionPage() {
         {data?.auction && (
           <>
             <p>Status: {data.auction.status}</p>
+            <AuctionDetailsSection auction={data.auction} />
             <Section title="Auction terms">
               {data.auction.status === 'draft' ? (
                 <ActionForm

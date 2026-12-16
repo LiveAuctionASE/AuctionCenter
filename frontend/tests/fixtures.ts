@@ -2,8 +2,7 @@ import { test as base, expect } from '@playwright/test';
 export type { Page } from '@playwright/test';
 export const corsHeaders = {
   'access-control-allow-origin': 'http://127.0.0.1:5173',
-  'access-control-allow-credentials': 'true',
-  'access-control-allow-headers': 'content-type,x-csrf-token',
+  'access-control-allow-headers': 'content-type,authorization,x-device-name',
   'access-control-allow-methods': 'GET,POST,PATCH,PUT,OPTIONS',
 };
 // These are frontend contract tests. Unhandled requests fail instead of using a live backend.
@@ -18,7 +17,7 @@ export const test = base.extend<{ api: void }>({
         }
         const path = new URL(request.url()).pathname.replace('/api', '');
         const defaults: Record<string, unknown> = {
-          '/auth/session': { user: null, csrfToken: 'test-csrf' },
+          '/auth/session': { user: null },
           '/auth/logout': {},
         };
         if (path.endsWith('/terms'))

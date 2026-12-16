@@ -2,14 +2,21 @@ import axios from 'axios';
 import { env } from '../config/env';
 import type { Session } from '../types/auth';
 
+// Tab-scoped persistence restores reloads without keeping credentials after the tab closes.
+// Isolate the opt-in demo and different API deployments from real credentials.
+const tokenKey = `livebid.accessToken:${env.useDemoApi ? 'demo' : env.apiBaseUrl}`;
+export const getAccessToken = () => sessionStorage.getItem(tokenKey);
+export const setAccessToken = (token: string) =>
+  sessionStorage.setItem(tokenKey, token);
+export const clearAccessToken = () => sessionStorage.removeItem(tokenKey);
+
 export const apiClient = axios.create({
   baseURL: env.apiBaseUrl,
   timeout: 10_000,
-  withCredentials: true,
   headers: { Accept: 'application/json' },
 });
-let csrfToken: string | undefined;
-let sessionRequest: Promise<Session> | undefined;
+let sessionRequest:
+  { token: string | null; promise: Promise<Session> } | undefined;
 const expiredListeners = new Set<() => void>();
 export function onSessionExpired(listener: () => void) {
   expiredListeners.add(listener);
@@ -17,28 +24,30 @@ export function onSessionExpired(listener: () => void) {
     expiredListeners.delete(listener);
   };
 }
-export function clearCsrfToken() {
-  csrfToken = undefined;
-}
-// Creates an anonymous session/CSRF token before public auth mutations, too.
-export async function fetchSession(): Promise<Session> {
-  sessionRequest ??= apiClient
+export function fetchSession(): Promise<Session> {
+  const token = getAccessToken();
+  if (sessionRequest?.token === token) return sessionRequest.promise;
+  const promise = apiClient
     .get<Session>('/auth/session')
-    .then(({ data }) => {
-      if (!data.csrfToken) throw new Error('Missing CSRF token');
-      csrfToken = data.csrfToken;
+    .then(({ data, config }) => {
+      // A rejected Bearer token is reported as 200 { user: null } by this backend.
+      if (
+        !data.user &&
+        config.headers.get('Authorization') === `Bearer ${getAccessToken()}`
+      ) {
+        clearAccessToken();
+      }
       return data;
     })
     .finally(() => {
-      sessionRequest = undefined;
+      if (sessionRequest?.promise === promise) sessionRequest = undefined;
     });
-  return sessionRequest;
+  sessionRequest = { token, promise };
+  return promise;
 }
-apiClient.interceptors.request.use(async (config) => {
-  if (!['get', 'head', 'options'].includes(config.method ?? 'get')) {
-    if (!csrfToken) await fetchSession();
-    config.headers.set('X-CSRF-Token', csrfToken);
-  }
+apiClient.interceptors.request.use((config) => {
+  const token = getAccessToken();
+  if (token) config.headers.set('Authorization', `Bearer ${token}`);
   return config;
 });
 apiClient.interceptors.response.use(
@@ -54,9 +63,12 @@ apiClient.interceptors.response.use(
     if (
       axios.isAxiosError(error) &&
       error.response?.status === 401 &&
-      !publicPaths.includes(error.config?.url ?? '')
+      !publicPaths.includes(error.config?.url ?? '') &&
+      // A late failure from an older session must not sign out a new login.
+      error.config?.headers.get('Authorization') ===
+        (getAccessToken() ? `Bearer ${getAccessToken()}` : undefined)
     ) {
-      clearCsrfToken();
+      clearAccessToken();
       expiredListeners.forEach((listener) => listener());
     }
     return Promise.reject(error);

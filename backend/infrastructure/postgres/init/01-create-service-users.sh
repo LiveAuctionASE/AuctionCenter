@@ -30,3 +30,13 @@ CREATE ROLE order_payment_service_user
 CREATE ROLE realtime_service_user
     LOGIN PASSWORD '${REALTIME_SERVICE_DB_PASSWORD}';
 EOSQL
+
+if [ -n "${MEDIA_SERVICE_DB_PASSWORD:-}" ]; then
+    psql -v ON_ERROR_STOP=1 \
+        --username "$POSTGRES_USER" \
+        --dbname "$POSTGRES_DB" <<'SQL'
+\getenv media_password MEDIA_SERVICE_DB_PASSWORD
+CREATE ROLE media_service_user
+    LOGIN PASSWORD :'media_password';
+SQL
+fi

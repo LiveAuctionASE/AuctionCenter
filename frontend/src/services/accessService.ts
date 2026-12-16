@@ -2,6 +2,7 @@ import { apiClient } from './apiClient';
 import type {
   AccountAccess,
   AdminAccount,
+  AuctionInput,
   AuctionRegistration,
   AuctionTerms,
   BidReceipt,
@@ -12,8 +13,12 @@ import type {
   RegistrationStatus,
 } from '../types/access';
 const idPath = (id: string) => encodeURIComponent(id);
-export async function getAccounts() {
-  return (await apiClient.get<AdminAccount[]>('/admin/accounts')).data;
+export async function getAccounts(search = '', page = 1, limit = 10) {
+  return (
+    await apiClient.get<AdminAccount[]>('/admin/accounts', {
+      params: { search, page, limit },
+    })
+  ).data;
 }
 export async function updateAccountAccess(id: string, details: AccountAccess) {
   return (
@@ -61,6 +66,19 @@ export async function getMyDisputes(id: string) {
 }
 export async function getManagedAuctions() {
   return (await apiClient.get<ManagedAuction[]>('/management/auctions')).data;
+}
+export async function saveAuction(
+  id: string | undefined,
+  details: AuctionInput,
+) {
+  return (
+    id
+      ? await apiClient.patch<ManagedAuction>(
+          `/management/auctions/${idPath(id)}`,
+          details,
+        )
+      : await apiClient.post<ManagedAuction>('/management/auctions', details)
+  ).data;
 }
 export async function publishAuction(id: string) {
   return (
