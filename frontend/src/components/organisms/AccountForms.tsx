@@ -16,6 +16,7 @@ export function ProfileForm() {
   return (
     <ActionForm
       label="Account details"
+      className="account-settings-form"
       submitLabel="Save account"
       successMessage="Account updated"
       validate={(data) => ({
@@ -69,6 +70,7 @@ export function ChangePasswordForm() {
   return (
     <ActionForm
       label="Change password"
+      className="account-settings-form"
       submitLabel="Change password"
       validate={(data) => ({
         currentPassword: requiredValue(data, 'currentPassword'),

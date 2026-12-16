@@ -1,6 +1,27 @@
 import { test, expect, corsHeaders } from './fixtures';
 import { makeUser, mockApi, sessionReply } from './apiMock';
 
+test('account summary shows the signed-in name, email and assigned roles', async ({
+  page,
+}) => {
+  const user = makeUser(['auction-manager', 'admin']);
+  await mockApi(page, ({ path }) =>
+    path === '/auth/session' ? sessionReply(user) : undefined,
+  );
+  await page.goto('/account');
+  const main = page.getByRole('main');
+  await expect(
+    main.getByRole('heading', { name: user.name, exact: true }),
+  ).toBeVisible();
+  await expect(main.getByText(user.email, { exact: true })).toBeVisible();
+  const roles = main.getByRole('list', { name: 'Account roles' });
+  await expect(roles).toBeVisible();
+  await expect(roles.getByRole('listitem')).toHaveText([
+    'Auction manager',
+    'Administrator',
+  ]);
+});
+
 test('guests return to a protected page after login, with Bearer authentication', async ({
   page,
 }) => {
