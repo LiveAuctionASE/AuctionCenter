@@ -221,54 +221,64 @@ and direct pushes. Workflow files alone do not enable these GitHub settings.
 
 ## Backend CI
 
-[Backend CI](.github/workflows/backend-ci.yml) runs on every
-pull request, on pushes to `main`, and on manual dispatch.
+[Backend CI](.github/workflows/backend-ci.yml) runs on every pull request, on pushes to `main`, and on manual dispatch.
 
 ### Backend checks (Node.js 24 / NestJS)
 
-- Dependency installation using npm ci.
+- Dependency installation using `npm ci`.
 - Static code analysis using Oxlint.
 - Cyclomatic complexity limit: 20.
 - Maximum nesting depth: 4.
 - Formatting validation using Prettier.
 - Code duplication analysis using jscpd (maximum 5%).
-- Automated unit tests and coverage reporting.
+- Unit tests with coverage reporting.
 - End-to-end tests using PostgreSQL 16.
 - Production build verification.
 - API and database smoke tests.
 
 ### Media Service checks (Python 3.14 / FastAPI)
 
-- Dependency installation.
-- Automated tests using Pytest.
+- Python dependency installation.
+- Ruff linting and formatting checks.
+- Code duplication analysis using jscpd (maximum 5%).
+- PostgreSQL database setup and migrations.
+- Automated tests with pytest and coverage reporting.
+- Media Service API smoke tests.
 
-Additional Media Service quality checks, database integration,
-coverage reporting, and smoke tests are implemented in PR #18
-and are pending integration.
+### Backend Docker
+
+Docker validation runs after the Backend and Media Service checks succeed.
+
+The CI pipeline:
+
+- Builds versioned Docker images for the API Gateway and Users Service.
+- Tags images using the Git commit SHA.
+- Starts PostgreSQL, Mailpit, Users Service, and API Gateway with Docker Compose.
+- Runs container smoke tests.
+- Uploads the versioned backend images as CI artifacts.
 
 ### Backend quality gate
 
-The Backend quality gate requires both Backend checks and
-Media Service checks to pass successfully.
+The **Backend quality gate** requires all of the following jobs to pass:
+
+- Backend checks.
+- Media Service checks.
+- Backend Docker build and container smoke tests.
 
 Failed or skipped required jobs cause the quality gate to fail.
 
-Test results, coverage reports, duplication reports, and
-application logs are uploaded as CI artifacts and retained
-for 14 days.
+Test results, coverage reports, duplication reports, application logs, and Docker image artifacts are retained by GitHub Actions for 14 days.
 
-Coverage reports are used to identify testing gaps rather
-than as the sole measure of test quality.
+Coverage reports are used to identify testing gaps rather than as the sole measure of test quality.
 
 ### Branch protection
 
-The main branch requires both status checks:
+To protect `main`, a repository administrator should require the following status checks:
 
-- Frontend quality gate
-- Backend quality gate
+- Frontend quality gate.
+- Backend quality gate.
 
-Pull requests must also receive approval from at least one
-other team member before merging.
+Pull requests should also require approval from at least one other team member before merging. Workflow files alone do not enable these GitHub repository settings.
 
 ### Next steps
 
