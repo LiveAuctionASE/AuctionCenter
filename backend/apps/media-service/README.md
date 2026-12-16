@@ -5,8 +5,10 @@ file uploads, local file storage, file metadata, and retrieval.
 
 ## Current Status
 
-Initial FastAPI setup with a health check endpoint and
-automated testing.
+FastAPI service with a health check endpoint,
+file upload, local file storage, and automated testing.
+
+Automated tests are integrated into the backend CI pipeline.
 
 ## Requirements
 
@@ -45,3 +47,21 @@ python -m pytest -v
 ## API Documentation
 
 http://localhost:3002/docs
+
+## File Upload
+
+Endpoint: `POST /api/media/upload`
+
+- Accepts files using multipart/form-data.
+- Stores files locally in the `storage/` directory.
+- Generates a unique UUID for each uploaded file.
+- Returns the file ID and original filename.
+- Returns HTTP 201 on successful upload.
+
+Uploaded files are excluded from Git.
+
+## Current Limitations
+
+- Database integration is not implemented yet.
+- File retrieval by ID is not implemented yet.
+- File type and size validation are not implemented yet.
