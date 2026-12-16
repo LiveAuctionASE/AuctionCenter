@@ -8,6 +8,7 @@ def upload_file(
     content_type,
     storage_dir,
     persist_metadata,
+    created_by,
 ):
     storage_dir.mkdir(parents=True, exist_ok=True)
 
@@ -26,6 +27,7 @@ def upload_file(
             storage_path=str(file_id),
             content_type=content_type,
             size_bytes=file_path.stat().st_size,
+            created_by=created_by,
         )
     except Exception:
         if created:

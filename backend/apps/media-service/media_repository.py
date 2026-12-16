@@ -9,6 +9,7 @@ def save_file_metadata(
     storage_path,
     content_type,
     size_bytes,
+    created_by,
 ):
     with closing(connection.cursor()) as cursor:
         cursor.execute(
@@ -18,9 +19,10 @@ def save_file_metadata(
                 original_filename,
                 storage_path,
                 content_type,
-                size_bytes
+                size_bytes,
+                created_by
             )
-            VALUES (%s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s)
             """,
             (
                 file_id,
@@ -28,5 +30,6 @@ def save_file_metadata(
                 storage_path,
                 content_type,
                 size_bytes,
+                created_by,
             ),
         )
