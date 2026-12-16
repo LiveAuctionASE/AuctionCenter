@@ -280,8 +280,3 @@ To protect `main`, a repository administrator should require the following statu
 
 Pull requests should also require approval from at least one other team member before merging. Workflow files alone do not enable these GitHub repository settings.
 
-### Next steps
-
-- Integrate the extended Media Service quality checks.
-- Integrate versioned Docker image builds and container
-  smoke tests into the backend CI pipeline.
