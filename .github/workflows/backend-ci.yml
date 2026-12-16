@@ -193,6 +193,29 @@ jobs:
       run:
         working-directory: backend/apps/media-service
 
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: auctioncenter_admin
+          POSTGRES_PASSWORD: ci_admin_password
+          POSTGRES_DB: auctioncenter_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U auctioncenter_admin -d auctioncenter_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: auctioncenter_db
+      DB_USER: media_service_user
+      DB_PASSWORD: ci_media_password
+      DB_SCHEMA: public
+
     steps:
       - uses: actions/checkout@v7
         with:
@@ -204,6 +227,20 @@ jobs:
 
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
+
+      - name: Configure media database user
+        run: |
+          docker exec -i "${{ job.services.postgres.id }}" \
+            psql -U auctioncenter_admin -d auctioncenter_db \
+            -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE media_service_user LOGIN PASSWORD 'ci_media_password';
+          GRANT CONNECT ON DATABASE auctioncenter_db TO media_service_user;
+          REVOKE ALL ON SCHEMA public FROM PUBLIC;
+          GRANT USAGE, CREATE ON SCHEMA public TO media_service_user;
+          SQL
+
+      - name: Run database migration
+        run: python migrate.py
 
       - name: Run automated tests
         run: python -m pytest -v

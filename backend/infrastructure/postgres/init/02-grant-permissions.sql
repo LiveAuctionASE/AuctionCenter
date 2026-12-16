@@ -21,3 +21,19 @@ GRANT USAGE, CREATE ON SCHEMA public TO
 
 -- Prevent automatic access to future tables through PUBLIC.
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
+
+-- Grant permissions to the Media Service when configured.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_roles
+        WHERE rolname = 'media_service_user'
+    ) THEN
+        GRANT CONNECT ON DATABASE auctioncenter_db
+            TO media_service_user;
+
+        GRANT USAGE, CREATE ON SCHEMA public
+            TO media_service_user;
+    END IF;
+END;
+$$;
