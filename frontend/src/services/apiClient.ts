@@ -1,14 +1,19 @@
 import axios from 'axios';
 import { env } from '../config/env';
 import type { Session } from '../types/auth';
+import { publishSessionChange, sessionVersion, tokenKey } from './sessionSync';
 
-// Tab-scoped persistence restores reloads without keeping credentials after the tab closes.
+// Credentials stay in sessionStorage; sessionSync transfers them between live tabs.
 // Isolate the opt-in demo and different API deployments from real credentials.
-const tokenKey = `livebid.accessToken:${env.useDemoApi ? 'demo' : env.apiBaseUrl}`;
 export const getAccessToken = () => sessionStorage.getItem(tokenKey);
-export const setAccessToken = (token: string) =>
+export const setAccessToken = (token: string) => {
   sessionStorage.setItem(tokenKey, token);
-export const clearAccessToken = () => sessionStorage.removeItem(tokenKey);
+  publishSessionChange();
+};
+export const clearAccessToken = () => {
+  sessionStorage.removeItem(tokenKey);
+  publishSessionChange();
+};
 
 export const apiClient = axios.create({
   baseURL: env.apiBaseUrl,
@@ -16,7 +21,8 @@ export const apiClient = axios.create({
   headers: { Accept: 'application/json' },
 });
 let sessionRequest:
-  { token: string | null; promise: Promise<Session> } | undefined;
+  | { token: string | null; version: string | null; promise: Promise<Session> }
+  | undefined;
 const expiredListeners = new Set<() => void>();
 export function onSessionExpired(listener: () => void) {
   expiredListeners.add(listener);
@@ -26,13 +32,16 @@ export function onSessionExpired(listener: () => void) {
 }
 export function fetchSession(): Promise<Session> {
   const token = getAccessToken();
-  if (sessionRequest?.token === token) return sessionRequest.promise;
+  const version = sessionVersion();
+  if (sessionRequest?.token === token && sessionRequest.version === version)
+    return sessionRequest.promise;
   const promise = apiClient
     .get<Session>('/auth/session')
     .then(({ data, config }) => {
       // A rejected Bearer token is reported as 200 { user: null } by this backend.
       if (
         !data.user &&
+        version === sessionVersion() &&
         config.headers.get('Authorization') === `Bearer ${getAccessToken()}`
       ) {
         clearAccessToken();
@@ -42,7 +51,7 @@ export function fetchSession(): Promise<Session> {
     .finally(() => {
       if (sessionRequest?.promise === promise) sessionRequest = undefined;
     });
-  sessionRequest = { token, promise };
+  sessionRequest = { token, version, promise };
   return promise;
 }
 apiClient.interceptors.request.use((config) => {

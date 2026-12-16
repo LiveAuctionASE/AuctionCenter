@@ -10,6 +10,7 @@ import * as authService from '../services/authService';
 import { fetchSession, onSessionExpired } from '../services/apiClient';
 import type { LoginDetails, RegisterDetails, User } from '../types/auth';
 import { AuthContext, type AuthContextValue } from './AuthContext';
+import { onSessionChanged, synchronizeSession } from '../services/sessionSync';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, updateUser] = useState<User | null>(null);
@@ -28,7 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       () => {
         if (revision.current === requestRevision) {
-          updateUser(null);
+          // An outage says nothing about whether the last confirmed session is valid.
           setStatus('error');
         }
       },
@@ -41,9 +42,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void loadSession();
     const unsubscribe = onSessionExpired(() => setUser(null));
+    const revalidate = async () => {
+      await synchronizeSession();
+      await loadSession();
+    };
+    const changed = onSessionChanged(() => {
+      // A different session must be verified before exposing the previous user's UI.
+      updateUser(null);
+      setStatus('loading');
+      void loadSession();
+    });
+    const visible = () => {
+      if (document.visibilityState === 'visible') void revalidate();
+    };
+    window.addEventListener('focus', revalidate);
+    document.addEventListener('visibilitychange', visible);
+    // Detect server-side revocation even when the user makes no API requests.
+    const timer = window.setInterval(() => {
+      void revalidate();
+    }, 30_000);
     return () => {
       revision.current += 1;
       unsubscribe();
+      changed();
+      window.removeEventListener('focus', revalidate);
+      document.removeEventListener('visibilitychange', visible);
+      window.clearInterval(timer);
     };
   }, [loadSession, setUser]);
   const value = useMemo(

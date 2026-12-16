@@ -19,6 +19,7 @@ export default defineConfig({
           'src/utils/lotForm.ts',
           'src/utils/auctionForm.ts',
           'src/services/apiClient.ts',
+          'src/services/sessionSync.ts',
           'src/services/authService.ts',
         ].map((path) => [
           path,

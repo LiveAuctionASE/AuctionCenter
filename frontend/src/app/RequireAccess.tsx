@@ -7,9 +7,9 @@ import { PageHeading } from '../components/atoms/PageHeading';
 export function RequireAccess({ roles }: { roles?: Role[] }) {
   const { user, status } = useAuth();
   const location = useLocation();
-  if (status === 'loading')
+  if (!user && status === 'loading')
     return <LoadingState label="Checking your session…" />;
-  if (status === 'error')
+  if (!user && status === 'error')
     return (
       <>
         <PageHeading>Account access unavailable</PageHeading>

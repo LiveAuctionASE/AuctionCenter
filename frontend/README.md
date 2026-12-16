@@ -41,7 +41,7 @@ You can register an account and use the normal website forms. You can also selec
 | Auction manager | `auction-manager@demo.test` |
 | Administrator   | `admin@demo.test`           |
 
-Demo data persists in local browser storage across reloads. Each tab has its own simulated session. Use the same hostname/origin for tabs that should share demo data. Click **Reset all demo data** inside **Demo tools and recovery outbox** to restore the initial accounts, auctions and password.
+Demo data persists in local browser storage across reloads. Tabs in the same browser profile and origin share the active simulated session, including account switching, logout and password invalidation. The session itself stays in sessionStorage and is transferred between live tabs; it is not saved in localStorage. Use the same hostname/origin for tabs that should share demo data and sign-in. Click **Reset all demo data** inside **Demo tools and recovery outbox** to restore the initial accounts, auctions and password.
 
 Try this complete sequence:
 
@@ -57,7 +57,7 @@ Keep the authentication demo as an opt-in tool for frontend regression tests and
 
 Turn `VITE_USE_MOCK_API=false` and `VITE_USE_SAMPLE_AUCTIONS=false` when integrating with the actual backend. Restart Vite. Production builds always exclude the demo adapter, seeded accounts and demo controls, even if the development flag is accidentally true during the build. Backend hashing, Bearer validation, mail delivery, concurrency and authorization require real integration tests.
 
-`npm run test:demo` exercises this browser demo on port 5174 without a backend or Playwright API interception. The regular `test:e2e` suite explicitly disables demo mode and continues testing HTTP contracts with route mocks. Both suites run in `npm run check` and CI.
+`npm run test:demo` exercises this browser demo on port 5174 without a backend or Playwright API interception, including new tabs, reloads, shared account switching, logout and password invalidation. `npm run test:backend` verifies new-tab restoration, reloads, shared logout and idle server revocation against the real API. These integration tests create disposable accounts in the configured local database. The regular `test:e2e` suite explicitly disables demo mode and continues testing HTTP contracts with route mocks. Both suites run in `npm run check` and CI.
 
 ## Structure
 
@@ -149,7 +149,7 @@ Roles are `bidder`, `cataloguer`, `auction-manager`, and `admin`; the correspond
 
 ## Authentication, accounts and auction access
 
-`AuthProvider` restores the session from `GET /auth/session`. Users are held in memory and restored from the server. Passwords and recovery tokens are not saved in browser storage. The Axios client sends the stored Bearer access token. Login/registration read `{accessToken,user}`; protected API 401 responses clear the token and account state. The token is stored in tab-scoped sessionStorage and revalidated on reload; no refresh endpoint exists. Failed logout leaves the local account visible until the server confirms logout. A failed session check shows a retry action and keeps protected routes closed.
+`AuthProvider` restores the session from `GET /auth/session`. Users are held in memory and restored from the server. Passwords and recovery tokens are not saved in browser storage. The Axios client sends the stored Bearer access token. Login/registration read `{accessToken,user}`; protected API 401 responses clear the token and account state. The token is stored in sessionStorage and revalidated on reload; no refresh endpoint exists. Before rendering, a new tab restores the active session from another live tab through a same-origin BroadcastChannel, isolated by API URL (or demo mode). Login, logout and detected invalidation propagate to other tabs. Only an opaque change marker is stored in localStorage, so suspended or restored tabs cannot revive an obsolete login. Sessions are checked again on focus, when a tab becomes visible, and every 30 seconds; server-side revocation is therefore detected on the next check or protected request. Background browser throttling can delay the periodic check. Sharing requires BroadcastChannel support and at least one live tab holding the current session; closing all site tabs ends browser-held credentials. Browsers without BroadcastChannel retain reload restoration in the current tab but cannot restore a session into a separate new tab. Failed logout leaves the local account visible until the server confirms logout. A failed initial session check shows a retry action and keeps protected routes closed. If a previously confirmed session cannot be rechecked because of a temporary service or network failure, the app keeps the signed-in state and open forms mounted, including during retry. Confirmed logout, expiry and cross-tab session changes still clear access; protected API requests continue to enforce server authorization.
 
 `RequireAccess` guards signed-in and role-specific routes; safe local return paths restore the requested page after login. Navigation uses the same explicit role model. Administrators do not automatically receive other roles.
 

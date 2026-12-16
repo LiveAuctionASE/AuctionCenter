@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { expectSignedOut, openSignedInTab } from './sessionTabs';
 // No page.route mocks here: these tests exercise the actual browser demo adapter.
 async function switchAccount(page: Page, role: string) {
   await page
@@ -31,6 +32,46 @@ async function openOutbox(page: Page) {
     page.getByRole('heading', { name: 'Demo recovery outbox' }),
   ).toBeVisible();
 }
+
+test('demo sessions share new tabs, reloads, account switching and logout', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/');
+  await switchAccount(page, 'bidder');
+  const other = await openSignedInTab(page, context, 'Demo bidder');
+  await switchAccount(page, 'cataloguer');
+  await expect(
+    other.getByText('Signed in as Demo cataloguer', { exact: true }),
+  ).toBeVisible();
+  await other.getByRole('button', { name: 'Log out', exact: true }).click();
+  await expectSignedOut(page, other);
+  await page.reload();
+  await expectSignedOut(page);
+  const guest = await context.newPage();
+  await guest.goto('/account');
+  await expect(guest).toHaveURL(/\/login\?returnTo=%2Faccount$/);
+});
+
+test('a demo password change invalidates every shared tab', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/');
+  await switchAccount(page, 'bidder');
+  const other = await openSignedInTab(page, context, 'Demo bidder');
+  const form = other.getByRole('form', {
+    name: 'Change password',
+    exact: true,
+  });
+  await form.getByLabel('Current password').fill('Demo1234!');
+  await form.getByLabel('New password', { exact: true }).fill('Changed123!');
+  await form.getByLabel('Confirm new password').fill('Changed123!');
+  await form
+    .getByRole('button', { name: 'Change password', exact: true })
+    .click();
+  await expectSignedOut(page, other);
+});
 
 test('website registration, login, account editing and password changes work without network API requests', async ({
   page,
