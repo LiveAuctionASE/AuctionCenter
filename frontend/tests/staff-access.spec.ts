@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, type Page } from './fixtures';
 import {
   makeUser,
   managedAuction,
@@ -44,16 +44,14 @@ test('administrators manage roles and account status', async ({ page }) => {
   await expect(page.getByText('No matching accounts.')).toBeVisible();
 });
 
-test('administrators choose page sizes and paginate search results', async ({
-  page,
-}) => {
-  const accounts = Array.from({ length: 55 }, (_, index) => ({
+async function mockAccountDirectory(page: Page, count: number) {
+  const accounts = Array.from({ length: count }, (_, index) => ({
     ...makeUser(),
     id: `account-${index + 1}`,
     name: `Account ${index + 1}`,
     email: `account-${index + 1}@example.com`,
   }));
-  await mockApi(page, ({ path, query }) => {
+  return mockApi(page, ({ path, query }) => {
     if (path === '/auth/session') return sessionReply(makeUser(['admin']));
     if (path === '/admin/accounts') {
       const matching = accounts.filter((account) =>
@@ -64,6 +62,12 @@ test('administrators choose page sizes and paginate search results', async ({
       return { json: matching.slice(offset, offset + limit) };
     }
   });
+}
+
+test('administrators choose page sizes and paginate search results', async ({
+  page,
+}) => {
+  await mockAccountDirectory(page, 55);
   await page.goto('/admin');
   const size = page.getByLabel('Accounts per page');
   const next = page.getByRole('button', { name: 'Next', exact: true });
@@ -103,6 +107,55 @@ test('administrators choose page sizes and paginate search results', async ({
   await expect(page.getByText('Page 1', { exact: true })).toBeVisible();
   await expect(size).toHaveValue('50');
   await expect(next).toBeDisabled();
+});
+
+for (const size of [10, 20, 50]) {
+  test(`Next is disabled on an exactly full last page of ${size} accounts`, async ({
+    page,
+  }) => {
+    await mockAccountDirectory(page, size * 2);
+    await page.goto('/admin');
+    await page.getByLabel('Accounts per page').selectOption(String(size));
+    await expect(page.getByRole('form')).toHaveCount(size);
+    const next = page.getByRole('button', { name: 'Next', exact: true });
+    await expect(next).toBeEnabled();
+    await next.click();
+    await expect(page.getByText('Page 2', { exact: true })).toBeVisible();
+    await expect(page.getByRole('form')).toHaveCount(size);
+    await expect(next).toBeDisabled();
+    await page.getByRole('button', { name: 'Previous', exact: true }).click();
+    await expect(page.getByText('Page 1', { exact: true })).toBeVisible();
+    await expect(next).toBeEnabled();
+  });
+}
+
+test('search waits for typing to stop and resets to page one without intermediate requests', async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date('2026-12-16T12:00:00Z') });
+  const requests = await mockAccountDirectory(page, 55);
+  await page.goto('/admin');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByRole('form')).toHaveCount(10);
+  await expect(page.getByText('Page 2', { exact: true })).toBeVisible();
+  await page.clock.pauseAt(new Date('2026-12-16T12:01:00Z'));
+  requests.length = 0;
+  const search = page.getByLabel('Find account');
+  await search.fill('Account');
+  await page.clock.runFor(200);
+  await search.pressSequentially(' 5');
+  await page.clock.runFor(299);
+  expect(requests).toHaveLength(0);
+  await expect(page.getByText('Page 2', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Next', exact: true }),
+  ).toBeDisabled();
+  await page.clock.runFor(1);
+  await expect(page.getByRole('form')).toHaveCount(7);
+  await expect(page.getByText('Page 1', { exact: true })).toBeVisible();
+  expect(requests.map(({ query }) => query)).toEqual([
+    { search: 'Account 5', page: '1', limit: '10' },
+  ]);
 });
 
 test('removing your own admin role redirects to a page allowed by your remaining roles', async ({

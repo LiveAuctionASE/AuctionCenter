@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PageHeading } from '../components/atoms/PageHeading';
 import { Button } from '../components/atoms/Button';
 import { TextField } from '../components/molecules/TextField';
@@ -10,25 +10,39 @@ import { getAccounts } from '../services/accessService';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { useAuth } from '../hooks/useAuth';
 import { useNavigate } from 'react-router';
-function loadAccounts(key: string) {
+async function loadAccounts(key: string) {
   const { search, page, pageSize } = JSON.parse(key) as {
     search: string;
     page: number;
     pageSize: number;
   };
-  return getAccounts(search, page, pageSize);
+  const accounts = await getAccounts(search, page, pageSize);
+  // The API returns an array without a total, so a full page needs a lookahead.
+  const hasNext =
+    accounts.length === pageSize &&
+    (await getAccounts(search, page + 1, pageSize)).length > 0;
+  return { accounts, hasNext };
 }
 export function AdminAccountsPage() {
   const { user, setUser } = useAuth();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
-  const [page, setPage] = useState(1);
+  const [{ search, page }, setPagination] = useState({ search: '', page: 1 });
   const [pageSize, setPageSize] = useState(10);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setPagination((current) =>
+        current.search === query ? current : { search: query, page: 1 },
+      );
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [query]);
   const result = useAsyncData(
-    JSON.stringify({ search: query, page, pageSize }),
+    JSON.stringify({ search, page, pageSize }),
     loadAccounts,
   );
-  const accounts = result.data;
+  const accounts = result.data?.accounts;
+  const searchPending = query !== search;
   return (
     <div className="accounts-page">
       <header className="accounts-page-heading">
@@ -45,10 +59,7 @@ export function AdminAccountsPage() {
             type="search"
             placeholder="Search by name or email"
             value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setPage(1);
-            }}
+            onChange={(event) => setQuery(event.target.value)}
           />
           <p className="accounts-count" role="status">
             {accounts &&
@@ -61,7 +72,7 @@ export function AdminAccountsPage() {
             value={pageSize}
             onChange={(event) => {
               setPageSize(Number(event.target.value));
-              setPage(1);
+              setPagination((current) => ({ ...current, page: 1 }));
             }}
           >
             {[10, 20, 50].map((size) => (
@@ -111,16 +122,20 @@ export function AdminAccountsPage() {
       <div className="accounts-pagination" aria-label="Account pages">
         <Button
           variant="secondary"
-          disabled={page === 1 || result.isLoading}
-          onClick={() => setPage(page - 1)}
+          disabled={page === 1 || result.isLoading || searchPending}
+          onClick={() =>
+            setPagination((current) => ({ ...current, page: current.page - 1 }))
+          }
         >
           Previous
         </Button>
         <span>Page {page}</span>
         <Button
           variant="secondary"
-          disabled={result.isLoading || !accounts || accounts.length < pageSize}
-          onClick={() => setPage(page + 1)}
+          disabled={result.isLoading || searchPending || !result.data?.hasNext}
+          onClick={() =>
+            setPagination((current) => ({ ...current, page: current.page + 1 }))
+          }
         >
           Next
         </Button>
