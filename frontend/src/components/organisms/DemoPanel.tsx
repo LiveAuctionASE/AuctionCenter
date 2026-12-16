@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { apiClient, clearCsrfToken } from '../../services/apiClient';
+import { apiClient, clearAccessToken } from '../../services/apiClient';
 import { useAuth } from '../../hooks/useAuth';
 import { useAsyncData } from '../../hooks/useAsyncData';
 import { demoChangeEvent } from '../../demo/events';
@@ -24,7 +24,7 @@ export default function DemoPanel() {
   }, []);
   async function changeSession(path: string, body?: unknown) {
     await apiClient.post(path, body);
-    clearCsrfToken();
+    clearAccessToken();
     navigate('/', { replace: true });
     await refresh();
   }

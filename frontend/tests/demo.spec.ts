@@ -212,13 +212,13 @@ test('website admin changes roles and disables accounts while preserving the las
     .uncheck();
   await admin.getByRole('button', { name: 'Save access' }).click();
   await expect(admin.getByRole('alert')).toContainText(
-    'conflicts with an existing record',
+    'Keep at least one active administrator.',
   );
   await page.getByRole('button', { name: 'Log out', exact: true }).click();
   await page.goto('/login');
   await fillLogin(page, 'bidder@demo.test', 'Demo1234!');
   await expect(page.getByRole('alert')).toContainText(
-    'Email or password is incorrect.',
+    'Your account is disabled.',
   );
 });
 
@@ -287,4 +287,38 @@ test('demo controls fit a mobile screen and can reset the browser data', async (
     page.getByRole('heading', { name: 'Welcome to LiveBid', exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel('Demo account', { exact: true })).toBeVisible();
+});
+
+test('website auction managers create and edit draft auctions that cataloguers can prepare', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await switchAccount(page, 'auction-manager');
+  await page.goto('/management');
+  await page.getByRole('link', { name: 'Create auction', exact: true }).click();
+  await page.getByLabel('Title', { exact: true }).fill('Demo spring sale');
+  await page.getByLabel('Description').fill('Created in demo mode.');
+  await page.getByLabel('Starts at (your local time)').fill('2030-03-01T10:00');
+  await page.getByLabel('Ends at (your local time)').fill('2030-03-01T18:00');
+  await page.getByRole('button', { name: 'Create draft auction' }).click();
+  await expect(
+    page.getByText('Draft auction created.', { exact: true }),
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'Edit details', exact: true }).click();
+  await page.getByLabel('Title', { exact: true }).fill('Demo summer sale');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(
+    page.getByText('Auction details saved.', { exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole('heading', { name: 'Demo summer sale', level: 1 }),
+  ).toBeVisible();
+  await switchAccount(page, 'cataloguer');
+  await page.goto('/catalogue');
+  await expect(
+    page
+      .getByLabel('Auction', { exact: true })
+      .getByRole('option', { name: 'Demo summer sale' }),
+  ).toHaveCount(1);
 });

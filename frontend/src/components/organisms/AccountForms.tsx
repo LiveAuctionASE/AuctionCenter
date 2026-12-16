@@ -1,8 +1,9 @@
 import { useAuth } from '../../hooks/useAuth';
 import { changePassword, updateAccount } from '../../services/authService';
-import { clearCsrfToken } from '../../services/apiClient';
 import { textValue, passwordValue, requiredValue } from '../../utils/form';
 import {
+  nameError,
+  passwordHint,
   emailError,
   newPasswordError,
   confirmPasswordError,
@@ -18,7 +19,7 @@ export function ProfileForm() {
       submitLabel="Save account"
       successMessage="Account updated"
       validate={(data) => ({
-        name: requiredValue(data, 'name'),
+        name: nameError(textValue(data, 'name')),
         email: emailError(textValue(data, 'email')),
         currentPassword: requiredValue(data, 'currentPassword'),
       })}
@@ -82,8 +83,7 @@ export function ChangePasswordForm() {
           currentPassword: passwordValue(data, 'currentPassword'),
           password: passwordValue(data),
         });
-        clearCsrfToken();
-        // Clear all account state and restore a fresh guest session after changing credentials.
+        // Reload clears account state after the server revokes all sessions.
         window.location.replace('/login?passwordChanged=1');
       }}
     >
@@ -101,7 +101,7 @@ export function ChangePasswordForm() {
             name="password"
             label="New password"
             type="password"
-            hint="At least 8 characters. You will need to log in again."
+            hint={`${passwordHint} You will need to log in again.`}
             autoComplete="new-password"
             error={errors.password}
             required

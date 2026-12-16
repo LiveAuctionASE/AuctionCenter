@@ -1,11 +1,18 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
 import { Button } from '../atoms/Button';
 import { Alert } from '../molecules/Alert';
-import { apiErrorMessage } from '../../utils/apiError';
+import { apiErrorMessage, apiFieldErrors } from '../../utils/apiError';
 import { focusFirstInvalid } from '../../utils/validation';
 export type FieldErrors = Record<string, string | undefined>;
 type Props = {
   label: string;
+  className?: string;
   submitLabel: string;
   successMessage?: string;
   resetOnSuccess?: boolean;
@@ -15,6 +22,7 @@ type Props = {
 };
 export function ActionForm({
   label,
+  className,
   submitLabel,
   successMessage = 'Changes saved.',
   resetOnSuccess = false,
@@ -23,10 +31,15 @@ export function ActionForm({
   children,
 }: Props) {
   const pending = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [failure, setFailure] = useState<string>();
   const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    // Server errors arrive while the fieldset is disabled. Focus after it is enabled.
+    if (!busy && formRef.current) focusFirstInvalid(formRef.current, errors);
+  }, [busy, errors]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending.current) return;
@@ -44,6 +57,11 @@ export function ActionForm({
       setSaved(true);
       if (resetOnSuccess) form.reset();
     } catch (error) {
+      const fields = apiFieldErrors(
+        error,
+        Array.from(form.elements, (field) => field.getAttribute('name') ?? ''),
+      );
+      setErrors(fields);
       setFailure(apiErrorMessage(error));
     } finally {
       pending.current = false;
@@ -52,7 +70,8 @@ export function ActionForm({
   }
   return (
     <form
-      className="form"
+      ref={formRef}
+      className={['form', className].filter(Boolean).join(' ')}
       aria-label={label}
       noValidate
       onSubmit={submit}

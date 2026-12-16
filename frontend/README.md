@@ -3,8 +3,8 @@
 React, TypeScript, and Vite application for LiveBid Auction Center. This setup
 provides the shared layout, API-backed auction and lot pages, authentication,
 account settings, staff permissions and auction access workflows.
-These workflows call the backend contract in [the integration handoff](../docs/auth-backend-handoff.md).
-The full backend, local SMTP delivery, second application and live bidding engine remain team integration work.
+Backend setup and authentication/account/admin APIs are documented in [the backend README](../backend/README.md). Remaining auction and staff API contracts are in [the backend handoff](../docs/auth-backend-handoff.md).
+Authentication, account/admin APIs and local recovery email are integrated. Auction/catalogue/bidding services, the second application and the live bidding engine remain team work.
 
 ## Local setup
 
@@ -53,7 +53,9 @@ Try this complete sequence:
 6. Use **Forgot your password**, then expand **Demo tools and recovery outbox** to open the generated reset link. No email is sent. Links have a simulated 30-minute lifetime and can be used once; **Expire this reset link** lets you exercise expiry immediately.
 7. Test account details, password changes, logout and page reload normally. Changing/resetting a password invalidates the simulated account sessions.
 
-Turn `VITE_USE_MOCK_API=false` and `VITE_USE_SAMPLE_AUCTIONS=false` when integrating with the actual backend. Restart Vite. Production builds always exclude the demo adapter, seeded accounts and demo controls, even if the development flag is accidentally true during the build. Backend hashing, cookies, mail delivery, concurrency and authorization still require real integration tests.
+Keep the authentication demo as an opt-in tool for frontend regression tests and unfinished auction/staff workflows. Its simulated accounts and reset outbox are separate from real PostgreSQL accounts and Mailpit; use the real-backend suite to verify authentication integration.
+
+Turn `VITE_USE_MOCK_API=false` and `VITE_USE_SAMPLE_AUCTIONS=false` when integrating with the actual backend. Restart Vite. Production builds always exclude the demo adapter, seeded accounts and demo controls, even if the development flag is accidentally true during the build. Backend hashing, Bearer validation, mail delivery, concurrency and authorization require real integration tests.
 
 `npm run test:demo` exercises this browser demo on port 5174 without a backend or Playwright API interception. The regular `test:e2e` suite explicitly disables demo mode and continues testing HTTP contracts with route mocks. Both suites run in `npm run check` and CI.
 
@@ -97,23 +99,25 @@ Shared Git ignore rules live in the repository root `.gitignore`.
 
 ## Routes
 
-| URL                                | Page                                                             |
-| ---------------------------------- | ---------------------------------------------------------------- |
-| `/`                                | Home                                                             |
-| `/auctions`                        | List of auctions                                                 |
-| `/auctions/:auctionId`             | Auction details and its lots                                     |
-| `/auctions/:auctionId/lots/:lotId` | Lot details: image, description, price, closing                  |
-| `/login`                           | Login                                                            |
-| `/register`                        | Register a new account                                           |
-| `/forgot-password`                 | Request a password reset link                                    |
-| `/reset-password?token=…`          | Choose a new password, opened from the link                      |
-| `/account`                         | Account details and password change (signed in)                  |
-| `/admin`                           | Account/role administration (admin)                              |
-| `/catalogue`                       | Lot preparation (cataloguer)                                     |
-| `/management`                      | Auction management (auction-manager)                             |
-| `/management/auctions/:auctionId`  | Terms, publication, registrations and disputes (auction-manager) |
-| `/style-guide`                     | Shared components (development only)                             |
-| Any other path                     | Not found, with a link home                                      |
+| URL                                    | Page                                                             |
+| -------------------------------------- | ---------------------------------------------------------------- |
+| `/`                                    | Home                                                             |
+| `/auctions`                            | List of auctions                                                 |
+| `/auctions/:auctionId`                 | Auction details and its lots                                     |
+| `/auctions/:auctionId/lots/:lotId`     | Lot details: image, description, price, closing                  |
+| `/login`                               | Login                                                            |
+| `/register`                            | Register a new account                                           |
+| `/forgot-password`                     | Request a password reset link                                    |
+| `/reset-password?token=…`              | Choose a new password, opened from the link                      |
+| `/account`                             | Account details and password change (signed in)                  |
+| `/admin`                               | Account/role administration (admin)                              |
+| `/catalogue`                           | Lot preparation (cataloguer)                                     |
+| `/management`                          | Auction management (auction-manager)                             |
+| `/management/auctions/new`             | Create a draft auction (auction-manager)                         |
+| `/management/auctions/:auctionId`      | Terms, publication, registrations and disputes (auction-manager) |
+| `/management/auctions/:auctionId/edit` | Edit a draft auction's details (auction-manager)                 |
+| `/style-guide`                         | Shared components (development only)                             |
+| Any other path                         | Not found, with a link home                                      |
 
 `AppRouter` renders the matching page inside `MainLayout` through React Router's
 `Outlet`. The layout keeps the shared header and navigation visible on every page.
@@ -145,19 +149,19 @@ Roles are `bidder`, `cataloguer`, `auction-manager`, and `admin`; the correspond
 
 ## Authentication, accounts and auction access
 
-`AuthProvider` restores the session from `GET /auth/session`. Users are held in memory while the server owns an HttpOnly cookie session. No password, session ID or recovery token is saved in browser storage. The Axios client sends credentials and obtains a CSRF token before mutations. Login/registration rotate the cached CSRF token; protected API 401 responses clear access. Failed logout leaves the local account visible until the server confirms logout. A failed session check shows a retry action and keeps protected routes closed.
+`AuthProvider` restores the session from `GET /auth/session`. Users are held in memory and restored from the server. Passwords and recovery tokens are not saved in browser storage. The Axios client sends the stored Bearer access token. Login/registration read `{accessToken,user}`; protected API 401 responses clear the token and account state. The token is stored in tab-scoped sessionStorage and revalidated on reload; no refresh endpoint exists. Failed logout leaves the local account visible until the server confirms logout. A failed session check shows a retry action and keeps protected routes closed.
 
 `RequireAccess` guards signed-in and role-specific routes; safe local return paths restore the requested page after login. Navigation uses the same explicit role model. Administrators do not automatically receive other roles.
 
 - Account settings update name/email with current-password proof. Password changes require confirmation and return to login.
 - Administrators search accounts, assign additive roles, and enable/disable accounts.
 - Cataloguers create/edit lots in draft auctions and mark them ready.
-- Auction managers edit draft terms, publish auctions, review/revoke bidder registrations and resolve/dismiss disputes.
+- Auction managers create draft auctions and edit their title, description and times, edit draft terms, publish auctions, review/revoke bidder registrations and resolve/dismiss disputes. Times are entered in the user's local time zone and sent to the API in UTC. Published auctions cannot be edited.
 - Bidders accept versioned terms separately for each auction, request approval, see status/reasons, and refresh approval. A bid form is available only with current approval/current terms. The server must recheck all conditions before accepting a bid.
 - Registered bidders can raise disputes and see outcomes.
 - Forgot/reset password pages use API endpoints; expiry, single use and actual email delivery belong to the backend.
 
-The complete endpoint table, JSON types, permission rules, SMTP demo, ownership split and full-stack acceptance checklist are in [docs/auth-backend-handoff.md](../docs/auth-backend-handoff.md). This checkout does not contain the second application.
+Completed authentication/account/admin APIs and Mailpit recovery are documented in [the backend README](../backend/README.md). The [remaining backend handoff](../docs/auth-backend-handoff.md) covers missing auction, catalogue, approval, bidding and dispute APIs, their permission rules and acceptance criteria. This checkout does not contain the second application.
 
 ## Atomic Design
 
@@ -171,9 +175,11 @@ The BidForm is a basic approved-bidder entry point. Live bidding, current bid st
 
 ## Environment and API client
 
-`.env.example` defines `VITE_API_BASE_URL=http://localhost:3000/api` and `VITE_USE_SAMPLE_AUCTIONS=false`. Copy it to ignored `.env.local` and agree the endpoint with the backend team. Restart Vite after changing it. The API client uses a ten-second timeout, credentials, JSON responses and `X-CSRF-Token` for writes.
+`.env.example` defines `VITE_API_BASE_URL=http://localhost:3000/api` and `VITE_USE_SAMPLE_AUCTIONS=false`. Copy it to ignored `.env.local` and agree the endpoint with the backend team. Restart Vite after changing it. The API client uses a ten-second timeout, JSON responses and `Authorization: Bearer` when signed in. Cookies and CSRF headers are not used.
 
-Use the same hostname for the frontend and API during local cookie testing (`localhost` for both, for example). The backend must allow the exact frontend origin with credentials; wildcard CORS is insufficient. Production cookie/session, CSRF, mail and server authorization requirements are documented in the handoff. Public `VITE_` values are compiled into the bundle: never put secrets in them.
+The backend must allow the exact frontend origin in `WEB_APP_ORIGINS` and allow `Authorization` in preflight requests, with credentials disabled. Public `VITE_` values are compiled into the bundle: never put secrets in them.
+
+Follow [the backend README](../backend/README.md) for real services, admin bootstrap and mailbox recovery. Both demo/sample flags must be false for integration. The users/account/admin endpoints are implemented; auction/catalogue/management/bidding/dispute endpoints are still proposed.
 
 ## Development checks
 
@@ -231,9 +237,9 @@ The root `.github/workflows/frontend-ci.yml` runs for every pull request, pushes
 to `main`, and manual dispatch. It intentionally has no path filter, so a required
 status check is always produced, including when another team changes its folder.
 Node comes from `.nvmrc`, dependencies from `npm ci`, and npm downloads are cached
-using `package-lock.json`. The workflow needs no backend, registry login, or secrets.
+using `package-lock.json`. The isolated checks need no backend. A separate integration job starts PostgreSQL, Mailpit, users-service and the gateway with generated local test secrets, then runs `npm run test:backend`. No shared deployment secrets or registry login are needed.
 
-The **Frontend quality gate** passes only when both the checks and Docker jobs
+The **Frontend quality gate** passes only when the checks, Docker and integration jobs
 succeed. Make this status required in the repository's `main` branch protection
 or ruleset, together with approval by at least one other team member. An admin
 must configure those settings; this change does not alter repository permissions.
@@ -259,7 +265,7 @@ formatting, and the proposed authentication service contract, including API
 failures and account recovery. Coverage reports include **all** frontend TS/TSX
 source (except type declarations), so UI coverage gaps remain visible. The 80%
 threshold applies separately to validation, role/return-path rules, bidding eligibility,
-lot-form conversion, authentication services and cookie/CSRF transport; it is not an 80%
+lot-form conversion, authentication services and Bearer transport; it is not an 80%
 whole-application coverage claim. Browser test coverage is separate and is not merged into LCOV.
 
 Playwright tests the development application, including the development-only style

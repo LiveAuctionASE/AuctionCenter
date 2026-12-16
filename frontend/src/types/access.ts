@@ -24,6 +24,10 @@ export type Dispute = {
 export type ManagedAuction = Auction & {
   status: 'draft' | 'published' | 'closed';
 };
+export type AuctionInput = Pick<
+  Auction,
+  'title' | 'description' | 'startsAt' | 'endsAt'
+>;
 export type CatalogueLot = Lot & { status: 'draft' | 'ready' | 'published' };
 export type LotInput = Omit<CatalogueLot, 'id' | 'imageUrl' | 'status'> & {
   status: 'draft' | 'ready';

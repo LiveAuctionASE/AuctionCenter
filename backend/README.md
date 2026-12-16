@@ -15,11 +15,11 @@ Browser or mobile client
         ▼
 API gateway :3000
   JWT signature, expiry, issuer, audience
-  cookie, CORS, error translation
+  Bearer forwarding, CORS, error translation
         │  HTTP /api/v1 + x-internal-service-token
         ▼
 Users service :3001
-  JWT again, database session, roles, CSRF
+  JWT again, database session, current roles
         │
         ▼
 PostgreSQL (users_service_user)
@@ -66,7 +66,7 @@ Default access lifetime is `JWT_ACCESS_EXPIRES_IN=15m`.
 
 ### Signing
 
-HS256 with a shared secret is the production strategy for this deployment. Both processes must receive the same secret. Rotating it invalidates every outstanding access JWT; refresh cookies can still mint a new access JWT while the database session is active.
+HS256 with a shared secret is the production strategy for this deployment. Both processes must receive the same secret. Rotating it invalidates every outstanding access JWT. The public API has no refresh endpoint; clients must log in again.
 
 ## User sessions
 
@@ -83,7 +83,7 @@ Migration `001_auth_sessions` creates the tables. `DatabaseService` applies it o
 | `created_at`, `last_activity_at`, `expires_at` | `expires_at` is required |
 | `revoked_at` | Set on revocation. The row is kept. |
 | `is_active` | Set false on revocation |
-| `csrf_token` | Synchronizer token returned to the browser. Not a password. |
+| `csrf_token` | Legacy internal session column; not returned by the Bearer API. |
 
 Indexes: `user_sessions (user_id)` and a partial index on active, non-revoked sessions. Related tables: `users`, `user_roles`, `guest_sessions`, `password_reset_tokens`.
 
@@ -125,9 +125,9 @@ Protected requests send `Authorization: Bearer <accessToken>`. Swagger has an Au
 
 CORS allows exact origins from `WEB_APP_ORIGIN` and `WEB_APP_ORIGINS`. There is no `*` origin. Allowed request headers include `Content-Type` and `Authorization`. Cookies and CSRF are not part of this API.
 
-### Frontend integration gap
+### Web frontend integration
 
-`backend/auth-backend-handoff.md` describes cookie sessions, `withCredentials`, and `X-CSRF-Token`. This API does not implement that. The current website keeps the user in memory and posts to `/auth/login` expecting the user object itself, not `{ accessToken, user }`. It will not stay signed in against this backend until the frontend stores `accessToken` and sends `Authorization: Bearer` on later requests. Do not treat the existing cookie-based frontend as working with this API.
+The frontend now consumes `{accessToken,user}`, stores the token in tab-scoped sessionStorage, sends `Authorization: Bearer` and restores users through `/auth/session`. It preserves the `/api` base and unversioned paths. Cookies and CSRF headers are not used. See [the frontend README](../frontend/README.md) for browser configuration and checks.
 
 ## Roles
 
@@ -284,11 +284,68 @@ docker compose up -d
 
 Set `IMAGE_VERSION` to tag a build. The gateway waits until the users health check passes. The users service waits until Postgres is ready, then migrates on startup. Postgres data stays in the `postgres_data` volume.
 
+### Local deployment
+
+Run the following commands from the `backend/` directory. Before starting,
+copy `.env.example` to `.env` if it does not exist and configure the local
+passwords and shared secrets as described in the Environment section. Do not
+commit `.env`. If port 5432 is already in use on the host, set
+`POSTGRES_PORT=5433` in `.env`; the internal database port remains 5432.
+
+```bash
+docker compose up -d --build --wait
+```
+
+PostgreSQL must be healthy before the users service starts. The users service
+initializes the application and applies database migrations before bootstrapping
+the administrator account and listening for requests. The gateway waits for the
+users service health check. No manual migration command is required.
+
+### Versioned deployment
+
+From the `backend/` directory, using PowerShell:
+
+```powershell
+$env:IMAGE_VERSION = git rev-parse --short HEAD
+docker compose build api-gateway users-service
+docker compose up -d --no-build --wait
+```
+
+Build from a committed revision to keep the image tag traceable to the source.
+
+### Container smoke tests
+
+From the `backend/` directory, with Bash and curl available:
+
+```bash
+bash scripts/smoke-container.sh
+```
+
+The script checks the gateway and users service health endpoints and the users
+service database connection.
+
+### Rollback
+
+To deploy a previously built and retained version of both backend images,
+use PowerShell:
+
+```powershell
+$env:IMAGE_VERSION = "previous-commit-tag"
+docker compose up -d --no-build --wait
+```
+
+Replace `previous-commit-tag` with the actual retained image tag. Both images
+must be available locally and compatible with the current database schema and
+configuration. Database migrations are not automatically rolled back.
+
+Use `docker compose down` to stop the deployment while retaining named volumes.
+Avoid `docker compose down -v` unless database deletion is intended.
+
 Kubernetes is not used.
 
 ## CI
 
-Run the four npm scripts above. End-to-end tests need PostgreSQL and `apps/users-service/.env` (the gateway suite loads that file for the database password). No GitHub workflow file is added outside this directory.
+Run the four npm scripts above. End-to-end tests need PostgreSQL and `apps/users-service/.env` (the gateway suite loads that file for the database password). The backend CI workflow is defined in `.github/workflows/backend-ci.yml` at the repository root.
 
 ## Commands
 
