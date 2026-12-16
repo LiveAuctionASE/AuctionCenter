@@ -476,6 +476,59 @@ test('entries and uploaded photos survive a session that ends during a photo upl
   });
 });
 
+test('a main photo chosen while another upload runs survives a session that ends during that upload', async ({
+  page,
+}) => {
+  const uploaded: LotPhoto[] = [];
+  const { session, handler } = endingSession(uploaded);
+  const requests = await mockApi(page, handler);
+  await mockPhotoUploads(page, { uploaded });
+  // The third upload waits until released, then finds the session ended.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/catalogue/photos', async (route) => {
+    const body = route.request().postData() ?? '';
+    if (!body.includes('filename="detail.png"')) return route.fallback();
+    await held;
+    session.signedIn = false;
+    await route.fulfill({
+      status: 401,
+      headers: corsHeaders,
+      json: { code: 'SESSION_ENDED' },
+    });
+  });
+  await page.goto('/catalogue');
+  const form = page.getByRole('form', { name: 'Create lot', exact: true });
+  await fillLot(form, { title: 'Kept watch' });
+  await form
+    .getByLabel('Add photos')
+    .setInputFiles([pngFile('front.png'), pngFile('back.png')]);
+  await expect(
+    form.getByRole('img', { name: /^Preview of photo/ }),
+  ).toHaveCount(2);
+  await form.getByLabel('Add photos').setInputFiles(pngFile('detail.png'));
+  await form.getByRole('radio', { name: 'Main photo (photo 2)' }).check();
+  release();
+
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Fcatalogue$/);
+  await logInAgain(page);
+  const again = page.getByRole('form', { name: 'Create lot', exact: true });
+  await expect(
+    again.getByText('Your entries were kept', { exact: true }),
+  ).toBeVisible();
+  expect(await photoOrder(page)).toEqual(['photo-1', 'photo-2']);
+  await expect(
+    again.getByRole('radio', { name: 'Main photo (photo 2)' }),
+  ).toBeChecked();
+  await again.getByRole('button', { name: 'Save lot' }).click();
+  await expect(page.getByText('Lot saved.', { exact: true })).toBeVisible();
+  expect(
+    requests.find(
+      (entry) => entry.method === 'POST' && entry.path === '/catalogue/lots',
+    )?.body,
+  ).toMatchObject({ photoIds: ['photo-1', 'photo-2'], mainPhotoId: 'photo-2' });
+});
+
 for (const screen of [
   { name: 'desktop', width: 1280, height: 720 },
   { name: 'phone', width: 375, height: 667 },
