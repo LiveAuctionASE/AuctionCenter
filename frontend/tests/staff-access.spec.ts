@@ -145,7 +145,10 @@ test('search waits for typing to stop and resets to page one without intermediat
   await page.clock.runFor(200);
   await search.pressSequentially(' 5');
   await page.clock.runFor(299);
-  expect(requests).toHaveLength(0);
+  // Session revalidation runs independently of directory search debouncing.
+  const directoryRequests = () =>
+    requests.filter(({ path }) => path === '/admin/accounts');
+  expect(directoryRequests()).toHaveLength(0);
   await expect(page.getByText('Page 2', { exact: true })).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Next', exact: true }),
@@ -153,7 +156,7 @@ test('search waits for typing to stop and resets to page one without intermediat
   await page.clock.runFor(1);
   await expect(page.getByRole('form')).toHaveCount(7);
   await expect(page.getByText('Page 1', { exact: true })).toBeVisible();
-  expect(requests.map(({ query }) => query)).toEqual([
+  expect(directoryRequests().map(({ query }) => query)).toEqual([
     { search: 'Account 5', page: '1', limit: '10' },
   ]);
 });

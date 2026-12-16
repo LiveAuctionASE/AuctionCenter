@@ -2,7 +2,7 @@ import { sampleAuctions, sampleLots } from '../services/sampleData';
 import type { Role, User } from '../types/auth';
 import type { DemoAccount, DemoState } from './types';
 export const demoStorageKey = 'livebid.demo.v1';
-const sessionKey = 'livebid.demo.session';
+export const sessionKey = 'livebid.demo.session';
 export const demoPassword = 'Demo1234!';
 // Only a comparison digest for made-up demo credentials. Never a production password implementation.
 export async function demoDigest(password: string) {

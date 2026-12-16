@@ -157,6 +157,7 @@ export const authRoutes: DemoRoute[] = [
     path: /^\/auth\/session$/,
     handle: (ctx) => {
       const account = currentAccount(ctx.state, ctx.sessions);
+      if (!account) endSession(ctx.sessions);
       return {
         user: account ? publicUser(account) : null,
       };

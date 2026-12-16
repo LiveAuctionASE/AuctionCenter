@@ -1,6 +1,7 @@
 // Real gateway + users service + PostgreSQL + Mailpit. No API interception or fixtures.
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { expectSignedOut, openSignedInTab } from './sessionTabs';
 const api = process.env.BACKEND_API_URL ?? 'http://localhost:3000/api';
 const tokenKey = `livebid.accessToken:${api}`;
 const password = 'Integration123!';
@@ -72,6 +73,35 @@ async function storedToken(page: Page) {
   expect(token).toBeTruthy();
   return token!;
 }
+
+test('real sessions share new tabs and logout without persisting credentials in localStorage', async ({
+  page,
+  context,
+}) => {
+  await register(page, emailFor());
+  const other = await openSignedInTab(page, context, 'Integration Bidder');
+  await other.getByRole('button', { name: 'Log out', exact: true }).click();
+  await expectSignedOut(page, other);
+  await page.reload();
+  await expectSignedOut(page);
+});
+
+test('real server revocation is detected while idle and propagated to other tabs', async ({
+  page,
+  context,
+  request,
+}) => {
+  await page.clock.install();
+  await register(page, emailFor());
+  const other = await openSignedInTab(page, context, 'Integration Bidder');
+  const token = await storedToken(page);
+  const response = await request.post(`${api}/auth/logout-all`, {
+    headers: auth(token),
+  });
+  expect(response.status()).toBe(204);
+  await page.clock.fastForward(30_000);
+  await expectSignedOut(page, other);
+});
 
 test('real registration, reload, profile proof, password change, login and logout', async ({
   page,
