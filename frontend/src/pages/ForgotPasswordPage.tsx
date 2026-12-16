@@ -1,3 +1,4 @@
+import { apiErrorMessage, apiFieldErrors } from '../utils/apiError';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../components/atoms/Button';
@@ -28,8 +29,11 @@ export function ForgotPasswordPage() {
     try {
       await requestPasswordReset(email);
       setSentTo(email);
-    } catch {
-      setFormError('Something went wrong. Please try again.');
+    } catch (failure) {
+      const fields = apiFieldErrors(failure, ['email']);
+      setError(fields.email);
+      focusFirstInvalid(form, fields);
+      setFormError(apiErrorMessage(failure));
     } finally {
       setIsSubmitting(false);
     }

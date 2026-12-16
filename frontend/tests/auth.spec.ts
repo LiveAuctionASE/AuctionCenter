@@ -1,12 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './fixtures';
 
-// There is no backend yet, so these tests answer the API requests in the
-// browser. The answers follow the statuses proposed in authService.ts.
-const corsHeaders = {
-  'access-control-allow-origin': '*',
-  'access-control-allow-headers': '*',
-  'access-control-allow-methods': 'POST, OPTIONS',
-};
+// These isolated UI tests intercept the merged users-service contract.
+// The separate backend suite exercises real HTTP, database, and email.
+import { corsHeaders } from './fixtures';
 
 type RequestBody = Record<string, string>;
 type Reply = { status: number; json?: unknown };
@@ -54,7 +50,19 @@ test('a wrong password is rejected and the right one signs in', async ({
 }) => {
   const received = await fakeBackend(page, '/auth/login', ({ password }) =>
     password === 'correct-password'
-      ? { status: 200, json: { id: 'u1', name: 'Alex', roles: ['bidder'] } }
+      ? {
+          status: 200,
+          json: {
+            accessToken: 'test-access-token',
+            user: {
+              id: 'u1',
+              name: 'Alex',
+              email: 'alex@example.com',
+              status: 'active',
+              roles: ['bidder'],
+            },
+          },
+        }
       : { status: 401 },
   );
   await page.goto('/login');
@@ -103,7 +111,19 @@ test('register checks the fields and signs the new user in', async ({
     ({ name, email }) =>
       email === 'taken@example.com'
         ? { status: 409 }
-        : { status: 201, json: { id: 'u2', name, roles: ['bidder'] } },
+        : {
+            status: 201,
+            json: {
+              accessToken: 'test-access-token',
+              user: {
+                id: 'u2',
+                name,
+                email,
+                status: 'active',
+                roles: ['bidder'],
+              },
+            },
+          },
   );
   await page.goto('/login');
   await page.getByRole('main').getByRole('link', { name: 'Register' }).click();
@@ -125,8 +145,8 @@ test('register checks the fields and signs the new user in', async ({
   expect(received).toHaveLength(0);
 
   await page.getByLabel('Email').fill('taken@example.com');
-  await password.fill('password123');
-  await confirmation.fill('password123');
+  await password.fill('Password123!');
+  await confirmation.fill('Password123!');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('alert')).toContainText(
     'An account with this email already exists.',
@@ -139,7 +159,7 @@ test('register checks the fields and signs the new user in', async ({
   expect(received.at(-1)).toEqual({
     name: 'Test User',
     email: 'new.user@example.com',
-    password: 'password123',
+    password: 'Password123!',
   });
 });
 
@@ -185,29 +205,50 @@ test('reset password needs a valid link and matching passwords', async ({
 
   await page.goto('/reset-password?token=valid-token');
   const confirmation = page.getByLabel('Confirm new password');
-  await page.getByLabel('New password', { exact: true }).fill('newpassword1');
-  await confirmation.fill('newpassword2');
+  await page.getByLabel('New password', { exact: true }).fill('Newpassword1!');
+  await confirmation.fill('Newpassword2!');
   await page.getByRole('button', { name: 'Reset password' }).click();
   await expect(confirmation).toBeFocused();
   await expect(confirmation).toHaveAccessibleDescription(
     'The passwords do not match.',
   );
 
-  await confirmation.fill('newpassword1');
+  await confirmation.fill('Newpassword1!');
   await page.getByRole('button', { name: 'Reset password' }).click();
   await expect(page.getByRole('status')).toContainText('Password changed');
   expect(received.at(-1)).toEqual({
     token: 'valid-token',
-    password: 'newpassword1',
+    password: 'Newpassword1!',
   });
   await page.getByRole('main').getByRole('link', { name: 'Log in' }).click();
   await expect(page).toHaveURL(/\/login$/);
 
   await page.goto('/reset-password?token=expired-token');
-  await page.getByLabel('New password', { exact: true }).fill('newpassword1');
-  await page.getByLabel('Confirm new password').fill('newpassword1');
+  await page.getByLabel('New password', { exact: true }).fill('Newpassword1!');
+  await page.getByLabel('Confirm new password').fill('Newpassword1!');
   await page.getByRole('button', { name: 'Reset password' }).click();
   await expect(page.getByRole('alert')).toContainText(
     'This reset link is not valid',
   );
+});
+
+test('login distinguishes disabled accounts and explains throttling', async ({
+  page,
+}) => {
+  let disabled = true;
+  await fakeBackend(page, '/auth/login', () =>
+    disabled
+      ? { status: 401, json: { code: 'ACCOUNT_DISABLED' } }
+      : { status: 429, json: { code: 'RATE_LIMITED' } },
+  );
+  await page.goto('/login');
+  await page.getByLabel('Email').fill('disabled@example.com');
+  await page.getByLabel('Password').fill('old-password');
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText(
+    'Your account is disabled.',
+  );
+  disabled = false;
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Too many requests.');
 });

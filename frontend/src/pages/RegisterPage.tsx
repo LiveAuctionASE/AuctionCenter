@@ -1,5 +1,7 @@
+import { apiErrorMessage, apiFieldErrors } from '../utils/apiError';
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { safeReturnTo } from '../utils/access';
 import { Button } from '../components/atoms/Button';
 import { PageHeading } from '../components/atoms/PageHeading';
 import { Alert } from '../components/molecules/Alert';
@@ -8,9 +10,10 @@ import { useAuth } from '../hooks/useAuth';
 import { AuthError } from '../services/authService';
 import {
   confirmPasswordError,
+  nameError,
   emailError,
   focusFirstInvalid,
-  minPasswordLength,
+  passwordHint,
   newPasswordError,
 } from '../utils/validation';
 
@@ -22,8 +25,9 @@ type RegisterErrors = {
 };
 
 export function RegisterPage() {
-  const { register } = useAuth();
+  const { register, status } = useAuth();
   const navigate = useNavigate();
+  const [search] = useSearchParams();
   const [errors, setErrors] = useState<RegisterErrors>({});
   const [formError, setFormError] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -43,7 +47,7 @@ export function RegisterPage() {
     const password = String(data.get('password') ?? '');
     const confirmPassword = String(data.get('confirmPassword') ?? '');
     const nextErrors: RegisterErrors = {
-      name: name ? undefined : 'Enter your name.',
+      name: nameError(name),
       email: emailError(email),
       password: newPasswordError(password),
       confirmPassword: confirmPasswordError(password, confirmPassword),
@@ -55,12 +59,15 @@ export function RegisterPage() {
     setIsSubmitting(true);
     try {
       await register({ name, email, password });
-      navigate('/', { replace: true });
+      navigate(safeReturnTo(search.get('returnTo')), { replace: true });
     } catch (error) {
+      const fields = apiFieldErrors(error, ['name', 'email', 'password']);
+      setErrors(fields);
+      focusFirstInvalid(form, fields);
       setFormError(
         error instanceof AuthError && error.code === 'email-taken'
           ? 'An account with this email already exists. Log in or use another email.'
-          : 'Something went wrong. Please try again.',
+          : apiErrorMessage(error),
       );
       setIsSubmitting(false);
     }
@@ -97,7 +104,7 @@ export function RegisterPage() {
           name="password"
           type="password"
           label="Password"
-          hint={`At least ${minPasswordLength} characters.`}
+          hint={passwordHint}
           autoComplete="new-password"
           error={errors.password}
           onChange={() => clearError('password')}
@@ -113,14 +120,21 @@ export function RegisterPage() {
           required
         />
         <div className="button-row">
-          <Button type="submit" isLoading={isSubmitting}>
+          <Button
+            type="submit"
+            isLoading={isSubmitting}
+            disabled={status === 'loading'}
+          >
             {isSubmitting ? 'Creating account…' : 'Create account'}
           </Button>
         </div>
       </form>
       <div className="form-links">
         <p>
-          Already have an account? <Link to="/login">Log in</Link>
+          Already have an account?{' '}
+          <Link to={`/login${search.toString() ? `?${search}` : ''}`}>
+            Log in
+          </Link>
         </p>
       </div>
     </div>

@@ -31,6 +31,9 @@ export class AuthGatewayController {
   @SessionDocs()
   @ApiOperation({
     summary: 'Current user from Authorization Bearer, or user null',
+    description:
+      'Optional authentication. Swagger sends the token selected in Authorize. Missing, expired or revoked tokens return user null.',
+    security: [{ bearer: [] }, {}],
   })
   session(@Req() request: Request, @Res() response: Response) {
     return this.proxy.forward(request, response, '/auth/session');
