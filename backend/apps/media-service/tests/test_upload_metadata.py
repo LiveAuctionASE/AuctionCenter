@@ -16,9 +16,7 @@ def test_upload_saves_metadata(tmp_path, monkeypatch):
     user_id = uuid4()
 
     monkeypatch.setattr(main, "STORAGE_DIR", tmp_path)
-    monkeypatch.setattr(
-        main, "get_user_id", lambda authorization: user_id
-    )
+    monkeypatch.setattr(main, "get_user_id", lambda authorization: user_id)
 
     content = b"Hello LiveBid"
 
