@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const marker = 'livebid.sessionVersion:http://localhost:3000/api';
+let marker: string;
 let sync: typeof import('../../src/services/sessionSync');
 let channel: {
   onmessage: (event: MessageEvent) => void;
@@ -31,6 +31,10 @@ beforeEach(async () => {
     }),
   );
   sync = await import('../../src/services/sessionSync');
+  marker = sync.tokenKey.replace(
+    'livebid.accessToken:',
+    'livebid.sessionVersion:',
+  );
 });
 afterEach(() => {
   for (const [type, listener] of vi.mocked(window.addEventListener).mock

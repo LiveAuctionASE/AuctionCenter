@@ -29,7 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       () => {
         if (revision.current === requestRevision) {
-          updateUser(null);
+          // An outage says nothing about whether the last confirmed session is valid.
           setStatus('error');
         }
       },
@@ -47,6 +47,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await loadSession();
     };
     const changed = onSessionChanged(() => {
+      // A different session must be verified before exposing the previous user's UI.
+      updateUser(null);
       setStatus('loading');
       void loadSession();
     });
