@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiClient, clearCsrfToken } from '../../src/services/apiClient';
+import {
+  apiClient,
+  clearAccessToken,
+  setAccessToken,
+} from '../../src/services/apiClient';
 import {
   login,
   logout,
@@ -12,23 +16,26 @@ import {
 
 vi.mock('../../src/services/apiClient', () => ({
   apiClient: { post: vi.fn(), patch: vi.fn() },
-  clearCsrfToken: vi.fn(),
+  clearAccessToken: vi.fn(),
+  setAccessToken: vi.fn(),
 }));
 const post = vi.mocked(apiClient.post);
 
 beforeEach(() => {
   post.mockReset();
+  vi.mocked(setAccessToken).mockClear();
   vi.mocked(apiClient.patch).mockReset();
-  vi.mocked(clearCsrfToken).mockClear();
+  vi.mocked(clearAccessToken).mockClear();
 });
 
 describe('authentication API contract', () => {
   it('returns the signed-in user and sends credentials to login', async () => {
     const user = { id: 'u1', name: 'Alex', roles: ['bidder'] };
     const details = { email: 'alex@example.com', password: 'password123' };
-    post.mockResolvedValue({ data: user });
+    post.mockResolvedValue({ data: { accessToken: 'jwt', user } });
     await expect(login(details)).resolves.toEqual(user);
     expect(post).toHaveBeenCalledWith('/auth/login', details);
+    expect(setAccessToken).toHaveBeenCalledWith('jwt');
   });
 
   it('returns the newly registered user', async () => {
@@ -38,9 +45,10 @@ describe('authentication API contract', () => {
       password: 'password123',
     };
     const user = { id: 'u1', name: 'Alex', roles: ['bidder'] };
-    post.mockResolvedValue({ data: user });
+    post.mockResolvedValue({ data: { accessToken: 'jwt', user } });
     await expect(register(details)).resolves.toEqual(user);
     expect(post).toHaveBeenCalledWith('/auth/register', details);
+    expect(setAccessToken).toHaveBeenCalledWith('jwt');
   });
 
   it.each([
@@ -98,26 +106,27 @@ describe('authentication API contract', () => {
     post.mockResolvedValue({ status: 204 });
     await expect(resetPassword(details)).resolves.toBeUndefined();
     expect(post).toHaveBeenCalledWith('/auth/reset-password', details);
+    expect(clearAccessToken).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('server logout and account access', () => {
-  it('clears CSRF after successful logout or an already-ended session', async () => {
+  it('clears the access token after successful logout or an already-ended session', async () => {
     post.mockResolvedValueOnce({ status: 204 });
     await logout();
-    expect(clearCsrfToken).toHaveBeenCalledTimes(1);
+    expect(clearAccessToken).toHaveBeenCalledTimes(1);
     post.mockRejectedValueOnce({
       isAxiosError: true,
       response: { status: 401 },
     });
     await expect(logout()).resolves.toBeUndefined();
-    expect(clearCsrfToken).toHaveBeenCalledTimes(2);
+    expect(clearAccessToken).toHaveBeenCalledTimes(2);
   });
   it('preserves local session state when server logout fails', async () => {
     const error = new Error('Offline');
     post.mockRejectedValue(error);
     await expect(logout()).rejects.toBe(error);
-    expect(clearCsrfToken).not.toHaveBeenCalled();
+    expect(clearAccessToken).not.toHaveBeenCalled();
   });
   it('returns server-confirmed profile data and submits current-password proof', async () => {
     const user = {
@@ -140,4 +149,19 @@ describe('server logout and account access', () => {
       changePassword({ currentPassword: 'wrong', password: 'new-password' }),
     ).rejects.toMatchObject({ response: { status: 403 } });
   });
+});
+
+it('distinguishes disabled accounts from invalid credentials', async () => {
+  post.mockRejectedValue({
+    isAxiosError: true,
+    response: { status: 401, data: { code: 'ACCOUNT_DISABLED' } },
+  });
+  await expect(
+    login({ email: 'disabled@example.com', password: 'valid' }),
+  ).rejects.toMatchObject({ code: 'account-disabled' });
+});
+it('clears the token only after a confirmed password change', async () => {
+  post.mockResolvedValue({ status: 204 });
+  await changePassword({ currentPassword: 'old', password: 'NewPassword1!' });
+  expect(clearAccessToken).toHaveBeenCalledTimes(1);
 });

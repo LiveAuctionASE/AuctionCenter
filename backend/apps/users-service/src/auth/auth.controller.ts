@@ -42,7 +42,10 @@ export class AuthController {
 
   @Public()
   @Get('session')
-  @ApiOperation({ summary: 'Return the user for a Bearer token, or user null' })
+  @ApiOperation({
+    summary: 'Return the user for a Bearer token, or user null',
+    security: [{ bearer: [] }, {}],
+  })
   async session(@Req() request: Request) {
     const token = extractAccessToken(request);
     if (!token) return { user: null };

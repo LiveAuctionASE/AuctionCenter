@@ -15,6 +15,7 @@ export function AccountAccessForm({
   return (
     <ActionForm
       label={`Access for ${account.email}`}
+      className="account-access-form"
       submitLabel="Save access"
       validate={(data) => ({
         roles: data.getAll('roles').length
@@ -33,18 +34,23 @@ export function AccountAccessForm({
     >
       {(errors) => (
         <>
-          <fieldset>
+          <fieldset className="account-roles">
             <legend>Roles</legend>
-            {roles.map((role, index) => (
-              <CheckboxField
-                key={role}
-                name="roles"
-                value={role}
-                label={roleLabels[role]}
-                defaultChecked={account.roles.includes(role)}
-                error={index === 0 ? errors.roles : undefined}
-              />
-            ))}
+            <p className="account-roles-hint">
+              Choose one or more roles for this account.
+            </p>
+            <div className="account-role-options">
+              {roles.map((role, index) => (
+                <CheckboxField
+                  key={role}
+                  name="roles"
+                  value={role}
+                  label={roleLabels[role]}
+                  defaultChecked={account.roles.includes(role)}
+                  error={index === 0 ? errors.roles : undefined}
+                />
+              ))}
+            </div>
           </fieldset>
           <SelectField
             name="status"

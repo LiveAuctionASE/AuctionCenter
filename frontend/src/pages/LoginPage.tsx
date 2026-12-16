@@ -1,3 +1,4 @@
+import { apiErrorMessage, apiFieldErrors } from '../utils/apiError';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { safeReturnTo } from '../utils/access';
@@ -7,7 +8,11 @@ import { Alert } from '../components/molecules/Alert';
 import { TextField } from '../components/molecules/TextField';
 import { useAuth } from '../hooks/useAuth';
 import { AuthError } from '../services/authService';
-import { emailError, focusFirstInvalid } from '../utils/validation';
+import {
+  emailError,
+  loginPasswordError,
+  focusFirstInvalid,
+} from '../utils/validation';
 
 type LoginErrors = { email?: string; password?: string };
 
@@ -33,7 +38,7 @@ export function LoginPage() {
     const password = String(data.get('password') ?? '');
     const nextErrors: LoginErrors = {
       email: emailError(email),
-      password: password ? undefined : 'Enter your password.',
+      password: loginPasswordError(password),
     };
     setErrors(nextErrors);
     setFormError(undefined);
@@ -44,10 +49,15 @@ export function LoginPage() {
       await login({ email, password });
       navigate(safeReturnTo(search.get('returnTo')), { replace: true });
     } catch (error) {
+      const fields = apiFieldErrors(error, ['email', 'password']);
+      setErrors(fields);
+      focusFirstInvalid(form, fields);
       setFormError(
         error instanceof AuthError && error.code === 'invalid-credentials'
           ? 'Email or password is incorrect.'
-          : 'Something went wrong. Please try again.',
+          : error instanceof AuthError && error.code === 'account-disabled'
+            ? 'Your account is disabled. Contact an administrator.'
+            : apiErrorMessage(error),
       );
       setIsSubmitting(false);
     }
