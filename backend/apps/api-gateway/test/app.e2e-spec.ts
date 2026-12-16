@@ -108,7 +108,9 @@ describe('Gateway authentication', () => {
     expect(bearer).toBeTruthy();
     const login = docs.body.paths?.['/api/v1/auth/login']?.post;
     const logout = docs.body.paths?.['/api/v1/auth/logout']?.post;
+    const lookup = docs.body.paths?.['/api/v1/auth/session']?.get;
     expect(login.security ?? []).toEqual([]);
     expect(logout.security?.length).toBeGreaterThan(0);
+    expect(lookup.security).toEqual([{ bearer: [] }, {}]);
   });
 });

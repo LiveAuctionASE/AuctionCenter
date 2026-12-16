@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/style-guide');
@@ -70,11 +70,11 @@ test('navigation links match the sign-in state and roles', async ({ page }) => {
   await expect(bidder.getByRole('link', { name: 'My account' })).toBeVisible();
   await expect(bidder.getByRole('button', { name: 'Log out' })).toBeVisible();
   await expect(bidder.getByRole('link', { name: 'Login' })).toHaveCount(0);
-  await expect(bidder.getByRole('link', { name: 'Sell an item' })).toHaveCount(
+  await expect(bidder.getByRole('link', { name: 'Prepare lots' })).toHaveCount(
     0,
   );
   await expect(
-    preview('Seller').getByRole('link', { name: 'Sell an item' }),
+    preview('Cataloguer').getByRole('link', { name: 'Prepare lots' }),
   ).toBeVisible();
   await expect(
     preview('Admin').getByRole('link', { name: 'Admin' }),
