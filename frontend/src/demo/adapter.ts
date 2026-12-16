@@ -6,8 +6,9 @@ import {
 import { authRoutes } from './authRoutes';
 import { auctionRoutes } from './auctionRoutes';
 import { check, DemoError } from './http';
-import { demoStorageKey, loadDemo } from './store';
+import { demoStorageKey, loadDemo, sessionKey } from './store';
 import { demoChangeEvent } from './events';
+import { publishSessionChange } from '../services/sessionSync';
 // No network fallback: unknown demo endpoints fail explicitly.
 export function createDemoAdapter(
   storage: Storage,
@@ -29,11 +30,14 @@ export function createDemoAdapter(
         typeof config.data === 'string'
           ? JSON.parse(config.data)
           : (config.data ?? {});
+      const previousSession = sessions.getItem(sessionKey);
       const data = await route.handle(
         { state, sessions, body, query: config.params ?? {}, now: now() },
         match,
       );
       storage.setItem(demoStorageKey, JSON.stringify(state));
+      if (previousSession !== sessions.getItem(sessionKey))
+        publishSessionChange();
       if (method !== 'get') window.dispatchEvent(new Event(demoChangeEvent));
       return {
         data: data === undefined ? '' : data,

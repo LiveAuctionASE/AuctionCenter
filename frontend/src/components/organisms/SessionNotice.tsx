@@ -1,7 +1,7 @@
 import { useAuth } from '../../hooks/useAuth';
 import { Alert } from '../molecules/Alert';
 export function SessionNotice() {
-  const { status, refresh } = useAuth();
+  const { user, status, refresh } = useAuth();
   if (status !== 'error') return null;
   return (
     <Alert
@@ -9,8 +9,9 @@ export function SessionNotice() {
       title="Account service unavailable"
       onRetry={() => void refresh()}
     >
-      We could not check your session. Account features are temporarily
-      unavailable.
+      {user
+        ? 'We could not check your session. Your signed-in state and unsaved changes have been kept. Please try again.'
+        : 'We could not check your session. Account features are temporarily unavailable.'}
     </Alert>
   );
 }
