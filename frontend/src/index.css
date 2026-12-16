@@ -502,10 +502,6 @@ textarea.input {
   font-size: var(--font-size-small);
   font-weight: 600;
 }
-.accounts-toolbar .input,
-.account-access-form .input {
-  border-color: var(--color-border);
-}
 .accounts-toolbar .input::placeholder {
   color: var(--color-muted);
   opacity: 1;
@@ -572,9 +568,6 @@ textarea.input {
 .account-settings-form {
   max-width: none;
 }
-.account-settings-form .input:not([aria-invalid='true']) {
-  border-color: var(--color-border);
-}
 .account-settings-form .form-fields > .button {
   justify-self: end;
   margin-top: 0.25rem;
@@ -620,7 +613,8 @@ textarea.input {
   margin-top: 0.875rem;
 }
 .account-status,
-.account-self {
+.account-self,
+.account-role {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
@@ -634,7 +628,8 @@ textarea.input {
   background: var(--color-success-background);
 }
 .account-status-disabled,
-.account-self {
+.account-self,
+.account-role {
   color: var(--color-muted);
   background: #eef0f5;
 }

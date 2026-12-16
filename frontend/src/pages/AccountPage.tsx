@@ -22,9 +22,9 @@ export function AccountPage() {
           <AccountSummary name={user.name} email={user.email} />
           <div className="account-overview-roles">
             <p>Roles</p>
-            <ul className="account-role-badges">
+            <ul className="account-role-badges" aria-label="Account roles">
               {user.roles.map((role) => (
-                <li key={role} className="account-self">
+                <li key={role} className="account-role">
                   {roleLabels[role]}
                 </li>
               ))}
