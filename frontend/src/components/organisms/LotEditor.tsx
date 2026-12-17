@@ -13,7 +13,7 @@ import { lotErrors, lotInput } from '../../utils/lotForm';
 import { TextField } from '../molecules/TextField';
 import { TextAreaField } from '../molecules/TextAreaField';
 import { SelectField } from '../molecules/SelectField';
-import { Alert } from '../molecules/Alert';
+import { KeptEntriesNotice } from '../molecules/KeptEntriesNotice';
 import { ActionForm } from './ActionForm';
 import { PhotoManager } from './PhotoManager';
 function MoneyField({
@@ -139,14 +139,7 @@ export function LotEditor({
     >
       {(errors) => (
         <>
-          {draft && (
-            <Alert tone="success" title="Your entries were kept">
-              <p>
-                Your session ended before they were saved. Check them and save
-                again.
-              </p>
-            </Alert>
-          )}
+          {draft && <KeptEntriesNotice />}
           <SelectField
             name="auctionId"
             label="Auction"

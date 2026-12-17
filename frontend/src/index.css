@@ -424,6 +424,29 @@ tbody tr:last-child td {
   color: var(--color-success);
   background: var(--color-success-background);
 }
+.status-badge-closing {
+  color: #93370d;
+  background: #fffaeb;
+}
+.schedule-list {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+  padding-left: 1.5rem;
+}
+.schedule-list li {
+  overflow-wrap: anywhere;
+}
+.schedule-list span {
+  display: block;
+}
+.schedule-lot {
+  font-weight: 600;
+}
+.schedule-outside {
+  color: var(--color-error);
+  font-weight: 600;
+}
 .lot-gallery {
   display: grid;
   gap: var(--space-sm);
