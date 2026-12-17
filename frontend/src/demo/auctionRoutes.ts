@@ -3,6 +3,13 @@ import { maxPhotosPerLot } from '../utils/lotPhotos';
 import type { LotInput, RegistrationStatus } from '../types/access';
 import { auctionFor, auctionList, check, requireUser, value } from './http';
 import { attachPhotos, publicLot, uploadPhoto } from './lotPhotos';
+import { findLots } from './catalogSearch';
+import {
+  filterErrors,
+  hasFilterErrors,
+  isCatalogSort,
+  readFilters,
+} from '../utils/catalogSearch';
 import type { DemoContext, DemoRoute } from './types';
 function registrationFor(ctx: DemoContext, auctionId: string, userId: string) {
   return ctx.state.registrations.find(
@@ -42,6 +49,24 @@ function register(ctx: DemoContext, auctionId: string) {
   if (current) Object.assign(current, registration, { reason: '' });
   else ctx.state.registrations.push(registration);
   return registration;
+}
+// Only published lots of published auctions, built from public fields first,
+// so drafts and reserve prices can never be found.
+function searchPublicLots(ctx: DemoContext) {
+  const filters = readFilters((name) => ctx.query[name]?.toString());
+  check(
+    isCatalogSort(ctx.query.sort ?? filters.sort) &&
+      !hasFilterErrors(filterErrors(filters)),
+  );
+  const published = new Set(
+    ctx.state.auctions
+      .filter((auction) => auction.status === 'published')
+      .map((auction) => auction.id),
+  );
+  const visible = ctx.state.lots.filter(
+    (lot) => lot.status === 'published' && published.has(lot.auctionId),
+  );
+  return findLots(visible.map(publicLot), filters);
 }
 function bid(ctx: DemoContext, lotId: string) {
   const user = requireUser(ctx, ['bidder']);
@@ -302,6 +327,11 @@ export const auctionRoutes: DemoRoute[] = [
         .filter((lot) => lot.auctionId === m[1] && lot.status === 'published')
         .map(publicLot);
     },
+  },
+  {
+    method: 'get',
+    path: /^\/lots$/,
+    handle: searchPublicLots,
   },
   {
     method: 'get',

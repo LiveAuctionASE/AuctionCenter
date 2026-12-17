@@ -3,6 +3,7 @@ import { expect, test, type Page } from './fixtures';
 const pages = [
   { path: '/', heading: 'Welcome to LiveBid' },
   { path: '/auctions', heading: 'Auctions' },
+  { path: '/lots', heading: 'Search lots' },
   { path: '/login', heading: 'Login' },
   { path: '/register', heading: 'Register' },
   { path: '/forgot-password', heading: 'Forgot password' },

@@ -27,20 +27,21 @@ export function useLotPhotos(
   const [chosenMain, setChosenMain] = useState(initialMain);
   const [uploading, setUploading] = useState(0);
   const [errors, setErrors] = useState<string[]>([]);
-  // The latest shown photos, read when an upload fails.
-  const shown = useRef(photos);
+  // The latest shown photos and main choice, read when an upload fails.
+  // Both can change while an upload is running.
+  const shown = useRef({ photos, chosenMain });
   useEffect(() => {
-    shown.current = photos;
+    shown.current = { photos, chosenMain };
   });
   function keptWith(added: LotPhoto[]): KeptPhotos {
-    const known = shown.current;
+    const { photos: known, chosenMain: main } = shown.current;
     const kept = [
       ...known,
       ...added.filter((photo) => !known.some((item) => item.id === photo.id)),
     ];
     return {
       photos: kept,
-      mainPhotoId: mainPhotoOf(kept, chosenMain)?.id ?? null,
+      mainPhotoId: mainPhotoOf(kept, main)?.id ?? null,
     };
   }
   async function add(files: File[], form?: HTMLFormElement | null) {

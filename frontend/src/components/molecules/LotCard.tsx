@@ -6,20 +6,25 @@ import { Card } from './Card';
 
 type LotCardProps = {
   lot: Lot;
+  // Shown where lots from several auctions are listed together.
+  auctionTitle?: string;
 };
 
-export function LotCard({ lot }: LotCardProps) {
+export function LotCard({ lot, auctionTitle }: LotCardProps) {
+  const path = `/auctions/${encodeURIComponent(lot.auctionId)}/lots/${encodeURIComponent(lot.id)}`;
   return (
     <Card
       headingLevel={3}
       media={<LotImage src={lot.imageUrl} alt={lot.title} />}
-      title={
-        <Link to={`/auctions/${lot.auctionId}/lots/${lot.id}`}>
-          {lot.title}
-        </Link>
-      }
+      title={<Link to={path}>{lot.title}</Link>}
     >
       <dl className="details">
+        {auctionTitle && (
+          <>
+            <dt>Auction</dt>
+            <dd>{auctionTitle}</dd>
+          </>
+        )}
         <dt>Lot</dt>
         <dd>{lot.lotNumber}</dd>
         <dt>Starting price</dt>

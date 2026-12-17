@@ -14,6 +14,8 @@
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",
     "noEmit": true,
+    // Unit tests render page components.
+    "jsx": "react-jsx",
 
     /* Linting */
     "noUnusedLocals": true,

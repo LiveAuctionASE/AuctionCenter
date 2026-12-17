@@ -5,7 +5,9 @@ import {
   getAuctions,
   getAuctionLots,
   getLot,
+  searchLots,
 } from '../../src/services/auctionService';
+import { defaultFilters } from '../../src/utils/catalogSearch';
 vi.mock('../../src/config/env', () => ({ env: { useSampleAuctions: false } }));
 vi.mock('../../src/services/apiClient', () => ({
   apiClient: { get: vi.fn() },
@@ -30,4 +32,13 @@ it('maps unavailable records to null and preserves operational failures', async 
   const failure = new Error('Offline');
   get.mockRejectedValue(failure);
   await expect(getLot('real')).rejects.toBe(failure);
+});
+it('searches public lots with only the chosen query parameters', async () => {
+  get.mockResolvedValueOnce({ data: [{ id: 'found' }] });
+  await expect(
+    searchLots({ ...defaultFilters, search: ' watch ', maxPrice: '99,5' }),
+  ).resolves.toEqual([{ id: 'found' }]);
+  expect(get).toHaveBeenLastCalledWith('/lots', {
+    params: { sort: 'closing', search: 'watch', maxPrice: '99.5' },
+  });
 });
