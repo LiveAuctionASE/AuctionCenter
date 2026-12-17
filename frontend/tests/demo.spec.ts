@@ -224,12 +224,19 @@ test('website cataloguing and publication use the same persistent demo data', as
     .getByLabel('Terms', { exact: true })
     .fill('Terms for the demo furniture auction.');
   await page.getByRole('button', { name: 'Save terms' }).click();
+  await expect(page.getByText('Auction terms saved.')).toBeVisible();
+  await expect(
+    page.getByText('All publication checks passed.', { exact: false }),
+  ).toBeVisible();
   await page
     .getByRole('button', { name: 'Publish auction', exact: true })
     .click();
   await expect(
-    page.getByText('Status: published', { exact: true }),
+    page.getByText('Auction published. It and its lots are now public.'),
   ).toBeVisible();
+  await expect(page.locator('dt:text-is("Status") + dd')).toHaveText(
+    'Published',
+  );
   await page.goto('/lots?search=lounge');
   await expect(
     page.getByRole('link', { name: 'Prepared lounge chair' }),
@@ -244,6 +251,55 @@ test('website cataloguing and publication use the same persistent demo data', as
     page.getByRole('img', { name: 'Prepared lounge chair' }),
   ).toHaveAttribute('src', /^data:image\/jpeg/);
   await expect(page.getByText(/3,?333/)).toHaveCount(0);
+});
+
+test('managers save a staggered closing schedule and see what blocks publication', async ({
+  page,
+}) => {
+  const status = page.locator('dt:text-is("Status") + dd');
+  await page.goto('/auctions/a1');
+  await expect(status).toHaveText('Open for bidding');
+  await switchAccount(page, 'auction-manager');
+  await page.goto('/management');
+  const card = (title: string) =>
+    page.getByRole('article').filter({ hasText: title }).locator(status);
+  await expect(card('Classic vehicles')).toHaveText('Open');
+  await expect(card('Design furniture')).toHaveText('Draft');
+
+  await page.goto('/management/auctions/a3');
+  await expect(
+    page
+      .getByRole('list', { name: 'Before this auction can be published:' })
+      .getByRole('listitem'),
+  ).toHaveText([
+    'Add the auction terms.',
+    'Lot 1 (Draft lounge chair) is not marked ready.',
+    'Lot 1 (Draft lounge chair) has no photo.',
+  ]);
+  await expect(
+    page.getByRole('button', { name: 'Publish auction', exact: true }),
+  ).toBeDisabled();
+
+  // The first lot closes an hour after the auction starts (local time).
+  const startsAt = await page
+    .locator('dt:text-is("Starts") + dd time')
+    .getAttribute('datetime');
+  const first = await page.evaluate((iso) => {
+    const date = new Date(Date.parse(iso!) + 3_600_000);
+    const offset = date.getTimezoneOffset() * 60_000;
+    return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+  }, startsAt);
+  const form = page.getByRole('form', { name: 'Closing schedule' });
+  const firstField = form.getByLabel('First lot closes at (your local time)');
+  await firstField.fill(first);
+  await form.getByLabel('Minutes between lots').fill('20');
+  await form.getByRole('button', { name: 'Save closing schedule' }).click();
+  await expect(
+    page.getByText('Closing schedule saved. The lot closing times changed.'),
+  ).toBeVisible();
+  await page.reload();
+  await expect(firstField).toHaveValue(first);
+  await expect(form.getByLabel('Minutes between lots')).toHaveValue('20');
 });
 
 test('website admin changes roles and disables accounts while preserving the last admin', async ({

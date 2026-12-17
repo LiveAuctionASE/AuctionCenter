@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { PageHeading } from '../components/atoms/PageHeading';
 import { ButtonLink } from '../components/atoms/Button';
+import { AuctionPhaseRow } from '../components/molecules/AuctionPhaseRow';
 import { AuctionSchedule } from '../components/molecules/AuctionSchedule';
 import { Card } from '../components/molecules/Card';
 import { DataState } from '../components/molecules/DataState';
@@ -25,8 +26,9 @@ export function ManagementPage() {
             {result.data?.length === 0 && <p>No auctions to manage.</p>}
             {result.data?.map((auction) => (
               <Card key={auction.id} title={auction.title}>
-                <p>{auction.status}</p>
-                <AuctionSchedule auction={auction} />
+                <AuctionSchedule auction={auction}>
+                  <AuctionPhaseRow auction={auction} staff />
+                </AuctionSchedule>
                 <p>
                   <Link to={auctionManagementPath(auction.id)}>
                     Manage {auction.title}

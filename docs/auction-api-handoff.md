@@ -36,6 +36,7 @@ type Auction = {
   endsAt: string;
   lotCount: number;
   status?: "published" | "closed";
+  lifecycle?: "published" | "open" | "closing" | "closed"; // see FE-10 below
 };
 type Lot = {
   id: string;
@@ -56,7 +57,7 @@ type Lot = {
 
 Frontend consumers: `/auctions`, `/auctions/:id`, `/auctions/:id/lots/:lotId` and [auctionService.ts](../frontend/src/services/auctionService.ts). Draft auctions/lots must not leak through public reads.
 
-**Detail pages (FE-08).** The auction page shows the description, start and end times, a status, the terms (from `GET /auctions/:id/terms`) and the public lots. The lot page shows the lot number, description, condition report, estimate range, starting price, closing time, a status, and a gallery that starts on `mainPhotoId` (or the first photo, or `imageUrl`). The frontend works out the status from the times: an auction is upcoming before `startsAt`, open until `endsAt`, and ended after that or when `status` is `closed`; a lot is closed after its `closesAt` or when its auction has ended. The optional fields may be missing; the page then shows a fallback text or the placeholder image. Never include `reservePrice` in these responses. GET `/lots/:lotId` returning a lot of another auction is shown as not found.
+**Detail pages (FE-08).** The auction page shows the description, start and end times, a status, the terms (from `GET /auctions/:id/terms`) and the public lots. The lot page shows the lot number, description, condition report, estimate range, starting price, closing time, a status, and a gallery that starts on `mainPhotoId` (or the first photo, or `imageUrl`). The status comes from the auction's `lifecycle` (FE-10): published is shown as Upcoming, open as Open for bidding, closing as Closing and closed as Ended. Without `lifecycle`, the frontend works it out from the times. A lot is closed after its `closesAt` or when its auction has closed. The optional fields may be missing; the page then shows a fallback text or the placeholder image. Never include `reservePrice` in these responses. GET `/lots/:lotId` returning a lot of another auction is shown as not found.
 
 **Lot search** (`GET /lots`, public, no login; used by the FE-07 `/lots` page). Query parameters, all optional: `search` (up to 100 characters) matches lots whose title or description contains every word, ignoring case and accents. `auctionId` limits results to one public auction; an unknown or non-public auction returns an empty list, not an error. `minPrice` and `maxPrice` filter the starting price, both limits included; they are numbers of 0 or more with at most two decimals, and `minPrice` must not be above `maxPrice`. `sort` is `closing` (closing time, soonest first; the default), `price-asc`, `price-desc` or `title` (A to Z); ties are ordered by closing time, then title. Reject invalid prices, a reversed range or an unknown `sort` with 422 `INVALID_INPUT`. Build results from the same public field list as `GET /lots/:lotId`, so `reservePrice` and preparation status never appear. Filtering by the current (live) price belongs to the bidding feature. `frontend/src/demo/catalogSearch.ts` shows the expected matching and order.
 
@@ -98,24 +99,49 @@ Frontend consumer: the auction-access panel on auction and lot pages.
 
 Owner: auction/catalogue backend team. Types are maintained in [access.ts](../frontend/src/types/access.ts).
 
-| Method and path                                                | Request JSON      | Success / required role                                                         |
-| -------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------- |
-| GET `/catalogue/auctions`                                      | none              | 200 `ManagedAuction[]`; cataloguer; available preparation auctions              |
-| GET `/catalogue/lots`                                          | none              | 200 `CatalogueLot[]`; cataloguer                                                |
-| POST `/catalogue/photos`                                       | multipart `file`  | 201 `LotPhoto`; cataloguer; 413 `FILE_TOO_LARGE`, 415 `UNSUPPORTED_FILE_TYPE`   |
-| POST `/catalogue/lots`                                         | `LotInput`        | 201 `CatalogueLot`; cataloguer; draft auction only                              |
-| PATCH `/catalogue/lots/:lotId`                                 | `LotInput`        | 200 `CatalogueLot`; cataloguer; unpublished lot in a draft auction              |
-| GET `/management/auctions`                                     | none              | 200 `ManagedAuction[]`; auction-manager                                         |
-| POST `/management/auctions`                                    | `AuctionInput`    | 201 `ManagedAuction` with status `draft`; auction-manager                       |
-| PATCH `/management/auctions/:id`                               | `AuctionInput`    | 200 `ManagedAuction`; draft only, else 409 `ALREADY_PUBLISHED`; auction-manager |
-| GET `/management/auctions/:id/terms`                           | none              | 200 `AuctionTerms` or JSON `null`; auction-manager; supports draft auctions     |
-| PUT `/management/auctions/:id/terms`                           | `{text}`          | 200 `AuctionTerms`; draft auction; server assigns a new opaque version          |
-| POST `/management/auctions/:id/publish`                        | none              | 200 `ManagedAuction`; auction-manager                                           |
-| GET `/management/auctions/:id/registrations`                   | none              | 200 `AuctionRegistration[]`; auction-manager                                    |
-| PATCH `/management/auctions/:id/registrations/:registrationId` | `{status,reason}` | 200 `AuctionRegistration`; status is approved/rejected/revoked; auction-manager |
+| Method and path                                                | Request JSON      | Success / required role                                                          |
+| -------------------------------------------------------------- | ----------------- | -------------------------------------------------------------------------------- |
+| GET `/catalogue/auctions`                                      | none              | 200 `ManagedAuction[]`; cataloguer; available preparation auctions               |
+| GET `/catalogue/lots`                                          | none              | 200 `CatalogueLot[]`; cataloguer                                                 |
+| POST `/catalogue/photos`                                       | multipart `file`  | 201 `LotPhoto`; cataloguer; 413 `FILE_TOO_LARGE`, 415 `UNSUPPORTED_FILE_TYPE`    |
+| POST `/catalogue/lots`                                         | `LotInput`        | 201 `CatalogueLot`; cataloguer; draft auction only                               |
+| PATCH `/catalogue/lots/:lotId`                                 | `LotInput`        | 200 `CatalogueLot`; cataloguer; unpublished lot in a draft auction               |
+| GET `/management/auctions`                                     | none              | 200 `ManagedAuction[]`; auction-manager                                          |
+| POST `/management/auctions`                                    | `AuctionInput`    | 201 `ManagedAuction` with status `draft`; auction-manager                        |
+| PATCH `/management/auctions/:id`                               | `AuctionInput`    | 200 `ManagedAuction`; draft only, else 409 `ALREADY_PUBLISHED`; auction-manager  |
+| GET `/management/auctions/:id/terms`                           | none              | 200 `AuctionTerms` or JSON `null`; auction-manager; supports draft auctions      |
+| PUT `/management/auctions/:id/terms`                           | `{text}`          | 200 `AuctionTerms`; draft auction; server assigns a new opaque version           |
+| GET `/management/auctions/:id/lots`                            | none              | 200 `ManagedLot[]` in lot-number order; auction-manager                          |
+| PUT `/management/auctions/:id/closing-schedule`                | `ClosingSchedule` | 200 `ManagedAuction`; draft only; sets every lot's `closesAt`; auction-manager   |
+| GET `/management/auctions/:id/publication-check`               | none              | 200 `PublicationCheck`; draft only; auction-manager                              |
+| POST `/management/auctions/:id/publish`                        | none              | 200 `ManagedAuction`; 409 `PUBLICATION_BLOCKED` with `problems`; auction-manager |
+| GET `/management/auctions/:id/registrations`                   | none              | 200 `AuctionRegistration[]`; auction-manager                                     |
+| PATCH `/management/auctions/:id/registrations/:registrationId` | `{status,reason}` | 200 `AuctionRegistration`; status is approved/rejected/revoked; auction-manager  |
 
 ```ts
-type ManagedAuction = Auction & { status: "draft" | "published" | "closed" };
+type ManagedAuction = Auction & {
+  status: "draft" | "published" | "closed";
+  lifecycle: "draft" | "published" | "open" | "closing" | "closed";
+  closingSchedule: ClosingSchedule | null;
+};
+type ClosingSchedule = {
+  firstClosesAt: string; // UTC ISO 8601, closing time of the lowest lot number
+  intervalMinutes: number; // whole minutes, 1 or more, between successive lots
+};
+type ManagedLot = {
+  id: string;
+  lotNumber: number;
+  title: string;
+  status: "draft" | "ready" | "published";
+  closesAt: string;
+};
+type PublicationCheck = { ready: boolean; problems: PublicationProblem[] };
+type PublicationProblem = {
+  code: string; // see the list below
+  field?: string; // the missing field, such as "description" or "photos"
+  lot?: { id: string; lotNumber: number; title: string };
+  message?: string; // shown for codes the frontend does not know
+};
 type CatalogueLot = Lot & { status: "draft" | "ready" | "published" };
 type LotInput = {
   auctionId: string;
@@ -145,12 +171,15 @@ type AuctionInput = {
 Required server behavior:
 
 - Until the auction creation endpoints below exist, supply at least one draft auction through an auction-team seed procedure.
-- Auction creation and editing (FE-05: `/management/auctions/new` and `/management/auctions/:id/edit`) use `POST /management/auctions` and `PATCH /management/auctions/:id`. Always create auctions as `draft`, and never accept `id`, `status` or `lotCount` from the body. Reject missing text, or an `endsAt` that is not after `startsAt`, with 422. Only draft auctions can be edited; otherwise return 409 `ALREADY_PUBLISHED`. Lot scheduling and publication checks belong to FE-09.
+- Auction creation and editing (FE-05: `/management/auctions/new` and `/management/auctions/:id/edit`) use `POST /management/auctions` and `PATCH /management/auctions/:id`. Always create auctions as `draft`, and never accept `id`, `status` or `lotCount` from the body. Reject missing text, or an `endsAt` that is not after `startsAt`, with 422. Only draft auctions can be edited; otherwise return 409 `ALREADY_PUBLISHED`. Lot scheduling and publication checks are FE-10, below.
 - Validate positive integer lot numbers, uniqueness per auction, complete text, finite positive two-decimal prices, valid UTC timestamps and closing times within the auction schedule.
 - Lot details (FE-06): also require a condition report, finite positive two-decimal EUR estimates with the lower estimate not above the upper one, and an optional reserve not below the starting price. Return 409 `LOT_NUMBER_TAKEN` for a lot number already used in the auction, 422 `CLOSING_TIME_OUTSIDE_AUCTION` for a closing time outside the schedule, and 409 `LOT_NOT_EDITABLE` when a published lot is edited.
 - Lot photos (FE-06) are uploaded one by one with `POST /catalogue/photos` before the lot is saved; saving the lot attaches them by id in the given order. Accept only `image/jpeg`, `image/png` and `image/webp` (check the file content, not just the name), at most 5 MB each and at most 10 per lot; the frontend enforces the same limits. Return a `url` the browser can display. The gateway can forward uploads to the media service's `POST /api/media/upload`, which does not validate type or size or serve files yet. Delete uploads that are never attached to a lot. Marking a lot `ready` requires at least one photo (422 `PHOTO_REQUIRED`).
 - `reservePrice` is staff-only. Return it only from catalogue endpoints, and build public lot responses (`GET /auctions/:id/lots`, `GET /lots/:id`) from an explicit list of public fields so it can never leak. Public lots may include `conditionReport`, the estimates, `photos` and `mainPhotoId` for FE-08, with `imageUrl` set to the main photo.
 - Reject edits outside the allowed lifecycle with 409. Publish only after validating required terms, ready lots and times; publish the auction and its lots atomically.
+- Staggered closing (FE-10): `PUT /management/auctions/:id/closing-schedule` sorts the auction's lots by lot number and sets their closing times to `firstClosesAt`, then every `intervalMinutes` after it. Store the schedule and return it as `closingSchedule`. Reject a missing or invalid time, or an interval that is not a whole number of 1 or more, with 422 `INVALID_INPUT`; reject any calculated time before `startsAt` or after `endsAt` with 422 `CLOSING_TIME_OUTSIDE_AUCTION` and change nothing. Only draft auctions: otherwise 409 `ALREADY_PUBLISHED`. The frontend shows a preview with the same calculation before saving.
+- Publication checks (FE-10): `GET /management/auctions/:id/publication-check` returns `ready: true` only when nothing is missing, otherwise every problem. `POST .../publish` runs the same check and, if anything is missing, returns 409 `{code:"PUBLICATION_BLOCKED", problems}` and publishes nothing. Codes the frontend understands: `TERMS_MISSING`, `AUCTION_INFO_MISSING` (with `field`), `AUCTION_ENDED` (end time passed), `NO_LOTS`, `LOT_NOT_READY`, `LOT_INFO_MISSING` (with `field`, such as `photos` or `conditionReport`), `LOT_CLOSING_TIME_OUTSIDE_AUCTION` and `SCHEDULE_OUTDATED` (a lot's closing time no longer matches the saved schedule, for example after a lot was added). Lot problems include `lot`. Other codes are shown with their `message`. `frontend/src/demo/managementRoutes.ts` shows the expected rules.
+- Lifecycle (FE-10): return `lifecycle` on every auction, worked out by the server: `draft`; `published` before `startsAt`; `open` from `startsAt` until the first lot closes; `closing` while lots are closing one after another; `closed` when the last lot has closed, the auction has ended or `status` is `closed`. Public auctions never have `draft`. The frontend shows it as is. Late-bid extensions (soft close) are a separate feature.
 - Published terms are immutable in this UI. If another tool changes them, invalidate previous approval and require acceptance of the new version.
 - Require reasons when rejecting or revoking a registration. Validate that each registration belongs to the auction in the path.
 - Audit publication, terms and registration decisions with the acting staff account and time.

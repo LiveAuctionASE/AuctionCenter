@@ -5,6 +5,7 @@ import {
 } from 'axios';
 import { authRoutes } from './authRoutes';
 import { auctionRoutes } from './auctionRoutes';
+import { managementRoutes } from './managementRoutes';
 import { check, DemoError } from './http';
 import { demoStorageKey, loadDemo, sessionKey } from './store';
 import { demoChangeEvent } from './events';
@@ -21,7 +22,7 @@ export function createDemoAdapter(
       const state = await loadDemo(storage, now());
       const method = config.method ?? 'get';
       const path = config.url ?? '';
-      const route = [...authRoutes, ...auctionRoutes].find(
+      const route = [...authRoutes, ...auctionRoutes, ...managementRoutes].find(
         (item) => item.method === method && item.path.test(path),
       );
       check(route, 404, 'DEMO_ENDPOINT_NOT_FOUND');
@@ -53,7 +54,7 @@ export function createDemoAdapter(
         status: error.status,
         statusText: error.code,
         headers: {},
-        data: { code: error.code },
+        data: { code: error.code, ...error.details },
       });
     }
   }
