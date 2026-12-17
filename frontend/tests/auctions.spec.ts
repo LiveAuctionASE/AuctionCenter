@@ -64,7 +64,7 @@ test('selecting a lot opens its details', async ({ page }) => {
     page.getByRole('link', { name: 'Auctions', exact: true }),
   ).toHaveAttribute('aria-current', 'page');
 
-  await page.getByRole('link', { name: 'Back to auction' }).click();
+  await page.getByRole('link', { name: 'Back to Classic vehicles' }).click();
   await expect(page).toHaveURL(/\/auctions\/a1$/);
 });
 
@@ -90,7 +90,12 @@ test.describe('on a 375px wide screen', () => {
   test.use({ viewport: { width: 375, height: 667 } });
 
   test('auction and lot pages fit the screen', async ({ page }) => {
-    for (const path of ['/auctions', '/auctions/a1', '/auctions/a1/lots/l1']) {
+    for (const path of [
+      '/auctions',
+      '/auctions/a1',
+      '/auctions/a1/lots/l1',
+      '/auctions/a2/lots/l6',
+    ]) {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       const overflow = Number(
