@@ -7,10 +7,13 @@ import type {
   AuctionTerms,
   BidReceipt,
   CatalogueLot,
+  ClosingSchedule,
   Dispute,
   LotInput,
   LotPhoto,
   ManagedAuction,
+  ManagedLot,
+  PublicationCheck,
   RegistrationStatus,
 } from '../types/access';
 const idPath = (id: string) => encodeURIComponent(id);
@@ -79,6 +82,30 @@ export async function saveAuction(
           details,
         )
       : await apiClient.post<ManagedAuction>('/management/auctions', details)
+  ).data;
+}
+export async function getManagedLots(id: string) {
+  return (
+    await apiClient.get<ManagedLot[]>(`/management/auctions/${idPath(id)}/lots`)
+  ).data;
+}
+// Sets the closing time of every lot in the auction, in lot-number order.
+export async function saveClosingSchedule(
+  id: string,
+  schedule: ClosingSchedule,
+) {
+  return (
+    await apiClient.put<ManagedAuction>(
+      `/management/auctions/${idPath(id)}/closing-schedule`,
+      schedule,
+    )
+  ).data;
+}
+export async function getPublicationCheck(id: string) {
+  return (
+    await apiClient.get<PublicationCheck>(
+      `/management/auctions/${idPath(id)}/publication-check`,
+    )
   ).data;
 }
 export async function publishAuction(id: string) {
