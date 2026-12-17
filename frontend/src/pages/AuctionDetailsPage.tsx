@@ -2,6 +2,7 @@ import { AuctionAccessPanel } from '../components/organisms/AuctionAccessPanel';
 import { Link, useParams } from 'react-router';
 import { PageHeading } from '../components/atoms/PageHeading';
 import { Alert } from '../components/molecules/Alert';
+import { AuctionPhaseRow } from '../components/molecules/AuctionPhaseRow';
 import { AuctionSchedule } from '../components/molecules/AuctionSchedule';
 import { EmptyState } from '../components/molecules/EmptyState';
 import { LoadingState } from '../components/molecules/LoadingState';
@@ -51,8 +52,10 @@ export function AuctionDetailsPage() {
         Back to auctions
       </Link>
       <PageHeading>{auction.title}</PageHeading>
-      <p>{auction.description}</p>
-      <AuctionSchedule auction={auction} />
+      <p className="lot-text">{auction.description}</p>
+      <AuctionSchedule auction={auction}>
+        <AuctionPhaseRow auction={auction} />
+      </AuctionSchedule>
 
       <AuctionAccessPanel auctionId={auctionId} />
       <Section title={`Lots (${lots.length})`}>

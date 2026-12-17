@@ -19,7 +19,7 @@ export type DemoMail = {
   used: boolean;
 };
 export type DemoState = {
-  version: 2;
+  version: 3;
   accounts: DemoAccount[];
   auctions: ManagedAuction[];
   lots: CatalogueLot[];

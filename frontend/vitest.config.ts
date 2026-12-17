@@ -20,6 +20,8 @@ export default defineConfig({
           'src/utils/auctionForm.ts',
           'src/utils/localTime.ts',
           'src/utils/catalogSearch.ts',
+          'src/utils/lifecycle.ts',
+          'src/utils/format.ts',
           'src/demo/catalogSearch.ts',
           'src/utils/lotPhotos.ts',
           'src/services/apiClient.ts',
