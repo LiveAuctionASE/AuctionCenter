@@ -4,6 +4,7 @@ import type {
   AuctionTerms,
   CatalogueLot,
   Dispute,
+  LotPhoto,
   ManagedAuction,
 } from '../types/access';
 export type DemoAccount = User & {
@@ -18,10 +19,12 @@ export type DemoMail = {
   used: boolean;
 };
 export type DemoState = {
-  version: 1;
+  version: 2;
   accounts: DemoAccount[];
   auctions: ManagedAuction[];
   lots: CatalogueLot[];
+  // Uploaded photos that are not attached to a saved lot yet.
+  uploads: LotPhoto[];
   terms: Record<string, AuctionTerms>;
   registrations: (AuctionRegistration & { auctionId: string })[];
   disputes: (Dispute & { auctionId: string })[];

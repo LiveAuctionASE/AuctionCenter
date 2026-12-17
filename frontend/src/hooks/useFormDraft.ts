@@ -23,18 +23,26 @@ export function useFormDraft(key: string) {
   const [draft] = useState(() => readDraft(key, userId));
   return {
     draft,
-    keepIfSessionEnded(error: unknown, data: FormData) {
+    // extra holds state that is not a form field, such as uploaded photos.
+    keepIfSessionEnded(
+      error: unknown,
+      data: FormData,
+      extra: Record<string, string> = {},
+    ) {
       if (!userId || !isAxiosError(error) || error.response?.status !== 401)
         return;
-      const values = Object.fromEntries(
-        [...data].filter(
-          (entry): entry is [string, string] => typeof entry[1] === 'string',
-        ),
+      const fields = [...data].filter(
+        (entry): entry is [string, string] => typeof entry[1] === 'string',
       );
-      sessionStorage.setItem(
-        storageKey(key),
-        JSON.stringify({ userId, values } satisfies Draft),
-      );
+      const values = { ...Object.fromEntries(fields), ...extra };
+      try {
+        sessionStorage.setItem(
+          storageKey(key),
+          JSON.stringify({ userId, values } satisfies Draft),
+        );
+      } catch {
+        // Storage is full or blocked: the save error is still shown.
+      }
     },
     clear() {
       sessionStorage.removeItem(storageKey(key));

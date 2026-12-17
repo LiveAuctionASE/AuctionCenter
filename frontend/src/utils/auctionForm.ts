@@ -1,34 +1,19 @@
 import type { Auction } from '../types/auction';
 import type { AuctionInput } from '../types/access';
 import { textValue } from './form';
-import { localDateTime } from './lotForm';
-import { readLocalTime } from './localTime';
+import { resolveLocalTime } from './localTime';
 type Saved = Pick<Auction, 'startsAt' | 'endsAt'>;
-type Resolved = { time: number; iso: string } | { error: string };
-const timeProblems = {
-  skipped:
-    'This time does not exist on this day because the clocks go forward. Choose another time.',
-  repeated:
-    'This time happens twice on this day because the clocks go back. Choose another time.',
-};
 function resolveTime(
   data: FormData,
   name: 'startsAt' | 'endsAt',
   saved?: string,
-): Resolved {
-  const wall = textValue(data, name);
-  // An unchanged field keeps its saved value exactly, including seconds and
-  // which of two repeated hours it was.
-  if (saved && wall === localDateTime(saved))
-    return { time: Date.parse(saved), iso: saved };
-  const result = readLocalTime(wall);
-  if ('time' in result)
-    return { time: result.time, iso: new Date(result.time).toISOString() };
-  if (result.problem === 'invalid')
-    return {
-      error: `Enter a valid ${name === 'startsAt' ? 'start' : 'end'} time.`,
-    };
-  return { error: timeProblems[result.problem] };
+) {
+  const label = name === 'startsAt' ? 'start' : 'end';
+  return resolveLocalTime(
+    textValue(data, name),
+    `Enter a valid ${label} time.`,
+    saved,
+  );
 }
 export function localTimeZone() {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;

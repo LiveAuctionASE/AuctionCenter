@@ -3,7 +3,7 @@
 React, TypeScript, and Vite application for LiveBid Auction Center. This setup
 provides the shared layout, API-backed auction and lot pages, authentication,
 account settings, staff permissions and auction access workflows.
-Backend setup and authentication/account/admin APIs are documented in [the backend README](../backend/README.md). Remaining auction and staff API contracts are in [the backend handoff](../docs/auth-backend-handoff.md).
+Backend setup and authentication/account/admin APIs are documented in [the backend README](../backend/README.md). Remaining auction and staff API contracts are in [the backend handoff](../docs/auction-api-handoff.md).
 Authentication, account/admin APIs and local recovery email are integrated. Auction/catalogue/bidding services, the second application and the live bidding engine remain team work.
 
 ## Local setup
@@ -155,13 +155,13 @@ Roles are `bidder`, `cataloguer`, `auction-manager`, and `admin`; the correspond
 
 - Account settings update name/email with current-password proof. Password changes require confirmation and return to login.
 - Administrators search accounts, assign additive roles, and enable/disable accounts.
-- Cataloguers create/edit lots in draft auctions and mark them ready.
+- Cataloguers create/edit lots in draft auctions and mark them ready. A lot has a title, description, condition report, starting price, lower and upper estimates, an optional reserve that is hidden from bidders, a closing time within the auction schedule, and photos. Photos are uploaded, previewed, reordered, removed and one is chosen as the main photo. Photos must be JPEG, PNG or WebP, at most 5 MB each and at most 10 per lot (`utils/lotPhotos.ts`); a lot needs at least one photo before it is marked ready. Published lots cannot be edited here. In demo mode, photos are shrunk and kept in browser storage.
 - Auction managers create draft auctions and edit their title, description and times, edit draft terms, publish auctions, review/revoke bidder registrations and resolve/dismiss disputes. Times are entered in the user's local time zone and sent to the API in UTC. Published auctions cannot be edited.
 - Bidders accept versioned terms separately for each auction, request approval, see status/reasons, and refresh approval. A bid form is available only with current approval/current terms. The server must recheck all conditions before accepting a bid.
 - Registered bidders can raise disputes and see outcomes.
 - Forgot/reset password pages use API endpoints; expiry, single use and actual email delivery belong to the backend.
 
-Completed authentication/account/admin APIs and Mailpit recovery are documented in [the backend README](../backend/README.md). The [remaining backend handoff](../docs/auth-backend-handoff.md) covers missing auction, catalogue, approval, bidding and dispute APIs, their permission rules and acceptance criteria. This checkout does not contain the second application.
+Completed authentication/account/admin APIs and Mailpit recovery are documented in [the backend README](../backend/README.md). The [remaining backend handoff](../docs/auction-api-handoff.md) covers missing auction, catalogue, approval, bidding and dispute APIs, their permission rules and acceptance criteria. This checkout does not contain the second application.
 
 ## Atomic Design
 

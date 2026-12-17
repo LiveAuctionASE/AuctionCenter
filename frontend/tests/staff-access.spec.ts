@@ -6,8 +6,9 @@ import {
   registration,
   sessionReply,
 } from './apiMock';
+import { catalogueApi, fillLot, mockPhotoUploads, pngFile } from './lotHelpers';
 import type {
-  CatalogueLot,
+  LotPhoto,
   ManagedAuction,
   AuctionRegistration,
   Dispute,
@@ -195,29 +196,18 @@ test('removing your own admin role redirects to a page allowed by your remaining
 });
 
 test('cataloguers create and edit prepared lots', async ({ page }) => {
-  let lots: CatalogueLot[] = [];
-  const requests = await mockApi(page, ({ path, method, body }) => {
-    if (path === '/auth/session') return sessionReply(makeUser(['cataloguer']));
-    if (path === '/catalogue/auctions') return { json: [managedAuction] };
-    if (path === '/catalogue/lots' && method === 'GET') return { json: lots };
-    if (path.startsWith('/catalogue/lots')) {
-      const lot = { ...body, id: 'new-lot' } as CatalogueLot;
-      lots = [lot];
-      return { status: 201, json: lot };
-    }
-  });
+  const uploaded: LotPhoto[] = [];
+  const requests = await mockApi(page, catalogueApi(uploaded));
+  await mockPhotoUploads(page, { uploaded });
   await page.goto('/catalogue');
   const create = page.getByRole('form', { name: 'Create lot', exact: true });
   await create.getByRole('button', { name: 'Save lot' }).click();
   await expect(create.getByLabel('Auction', { exact: true })).toBeFocused();
-  await create.getByLabel('Auction', { exact: true }).selectOption('a1');
-  await create.getByLabel('Lot number').fill('1');
-  await create.getByLabel('Title', { exact: true }).fill('Prepared watch');
-  await create.getByLabel('Description').fill('A carefully catalogued watch.');
-  await create.getByLabel('Starting price (€)').fill('100');
-  await create
-    .getByLabel('Closes at (your local time)')
-    .fill('2027-01-15T19:00');
+  await fillLot(create);
+  await create.getByLabel('Add photos').setInputFiles(pngFile('watch.png'));
+  await expect(
+    create.getByRole('img', { name: 'Preview of photo 1' }),
+  ).toBeVisible();
   await create.getByLabel('Preparation status').selectOption('ready');
   await create.getByRole('button', { name: 'Save lot' }).click();
   await expect(
@@ -240,7 +230,7 @@ test('cataloguers create and edit prepared lots', async ({ page }) => {
     page.getByRole('heading', { name: '1. Updated watch', exact: true }),
   ).toBeVisible();
   expect(requests.find((entry) => entry.method === 'PATCH')?.path).toBe(
-    '/catalogue/lots/new-lot',
+    '/catalogue/lots/lot-1',
   );
 });
 

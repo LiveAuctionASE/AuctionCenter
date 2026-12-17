@@ -410,6 +410,53 @@ tbody tr:last-child td {
 .checkbox-label input {
   flex-shrink: 0;
 }
+.photo-manager {
+  display: grid;
+  gap: var(--space-md);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-md);
+  border: var(--border);
+  border-radius: var(--radius);
+}
+.photo-manager legend {
+  padding: 0 var(--space-xs);
+  font-weight: 600;
+}
+.photo-manager .field-hint {
+  margin: 0;
+}
+.photo-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.photo-item {
+  display: grid;
+  gap: var(--space-sm);
+  justify-items: start;
+  padding-bottom: var(--space-md);
+  border-bottom: var(--border);
+}
+.photo-item img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius);
+  background: var(--color-background);
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .terms-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

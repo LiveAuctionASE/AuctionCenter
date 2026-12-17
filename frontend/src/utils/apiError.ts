@@ -9,6 +9,14 @@ export function apiErrorMessage(error: unknown) {
     ACCOUNT_DISABLED: 'Your account is disabled. Contact an administrator.',
     ALREADY_PUBLISHED:
       'This auction has already been published, so it can no longer be changed.',
+    LOT_NOT_EDITABLE:
+      'This lot has been published, so it can no longer be changed here.',
+    LOT_NUMBER_TAKEN:
+      'Another lot in this auction already uses this lot number.',
+    CLOSING_TIME_OUTSIDE_AUCTION:
+      'The closing time must be within the auction schedule.',
+    UNSUPPORTED_FILE_TYPE: 'Use a JPEG, PNG or WebP image.',
+    FILE_TOO_LARGE: 'The photo is larger than 5 MB.',
   };
   const known = codes[error.response?.data?.code];
   if (known) return known;
@@ -18,6 +26,8 @@ export function apiErrorMessage(error: unknown) {
     403: 'You do not have permission for this action.',
     404: 'This item is no longer available.',
     409: 'The information has changed or conflicts with an existing record. Refresh and try again.',
+    413: 'The photo is larger than 5 MB.',
+    415: 'Use a JPEG, PNG or WebP image.',
     422: 'Check the values and try again.',
     429: 'Too many requests. Please wait before trying again.',
   };

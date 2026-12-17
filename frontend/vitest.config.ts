@@ -18,6 +18,8 @@ export default defineConfig({
           'src/utils/bidding.ts',
           'src/utils/lotForm.ts',
           'src/utils/auctionForm.ts',
+          'src/utils/localTime.ts',
+          'src/utils/lotPhotos.ts',
           'src/services/apiClient.ts',
           'src/services/sessionSync.ts',
           'src/services/authService.ts',

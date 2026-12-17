@@ -28,9 +28,23 @@ export type AuctionInput = Pick<
   Auction,
   'title' | 'description' | 'startsAt' | 'endsAt'
 >;
-export type CatalogueLot = Lot & { status: 'draft' | 'ready' | 'published' };
-export type LotInput = Omit<CatalogueLot, 'id' | 'imageUrl' | 'status'> & {
+export type LotPhoto = { id: string; url: string };
+// Staff-only lot. reservePrice must never appear in public API responses.
+export type CatalogueLot = Lot & {
+  status: 'draft' | 'ready' | 'published';
+  conditionReport: string;
+  estimateLow: number;
+  estimateHigh: number;
+  reservePrice: number | null;
+  photos: LotPhoto[];
+  mainPhotoId: string | null;
+};
+export type LotInput = Omit<
+  CatalogueLot,
+  'id' | 'imageUrl' | 'status' | 'photos'
+> & {
   status: 'draft' | 'ready';
+  photoIds: string[];
 };
 export type AccountAccess = { roles: Role[]; status: AccountStatus };
 export type AdminAccount = User;
