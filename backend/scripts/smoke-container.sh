@@ -12,4 +12,9 @@ response=$(curl --fail --silent --show-error \
 
 [[ "$response" =~ \"status\"[[:space:]]*:[[:space:]]*\"connected\" ]]
 
+media_response=$(curl --fail --silent --show-error \
+  http://127.0.0.1:3002/api/health)
+
+[[ "$media_response" =~ \"status\"[[:space:]]*:[[:space:]]*\"ok\" ]]
+
 printf '\nBackend container smoke tests passed.\n'
