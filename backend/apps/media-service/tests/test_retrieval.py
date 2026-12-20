@@ -71,3 +71,30 @@ def test_retrieve_unknown_file_returns_404(migrated_database):
     response = client.get(f"/api/media/{uuid4()}")
 
     assert response.status_code == 404, "Unknown file ID must return HTTP 404"
+
+
+def test_retrieve_invalid_id_returns_422():
+    response = client.get("/api/media/invalid-id")
+
+    assert response.status_code == 422, "Invalid file ID must return HTTP 422"
+
+
+def test_retrieve_missing_file_returns_404(tmp_path, monkeypatch):
+    file_id = uuid4()
+
+    monkeypatch.setattr(main, "STORAGE_DIR", tmp_path)
+    monkeypatch.setattr(
+        main,
+        "load_metadata",
+        lambda _: {
+            "original_filename": "sample.txt",
+            "storage_path": str(file_id),
+            "content_type": "text/plain",
+        },
+    )
+
+    response = client.get(f"/api/media/{file_id}")
+
+    assert response.status_code == 404, (
+        "Missing file in local storage must return HTTP 404"
+    )
