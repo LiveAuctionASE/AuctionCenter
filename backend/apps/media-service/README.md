@@ -98,6 +98,26 @@ Expected response:
 {"status": "ok"}
 ```
 
+### Database Health Check
+
+GET http://localhost:3002/api/health/database
+
+Expected response:
+
+```json
+{
+  "status": "connected",
+  "database": {
+    "current_user": "media_service_user",
+    "current_database": "auctioncenter_db",
+    "current_schema": "public"
+  }
+}
+```
+
+Database connectivity is verified through automated tests
+and container smoke tests.
+
 ## File Upload
 
 Endpoint: `POST /api/media/upload`

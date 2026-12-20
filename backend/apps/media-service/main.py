@@ -59,6 +59,23 @@ def health_check():
     return {"status": "ok"}
 
 
+@app.get("/api/health/database")
+def database_health_check():
+    with closing(get_connection()) as connection:
+        with closing(connection.cursor()) as cursor:
+            cursor.execute("SELECT current_user, current_database(), current_schema()")
+            user, database, schema = cursor.fetchone()
+
+    return {
+        "status": "connected",
+        "database": {
+            "current_user": user,
+            "current_database": database,
+            "current_schema": schema,
+        },
+    }
+
+
 @app.post("/api/media/upload", status_code=201)
 def upload(
     file: UploadFile,

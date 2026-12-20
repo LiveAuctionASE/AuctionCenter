@@ -334,7 +334,7 @@ bash scripts/smoke-container.sh
 ```
 
 The script checks the gateway, users service, and media service health
-endpoints, and the users service database connection.
+endpoints, as well as the users and media service database connections.
 
 ### Rollback
 
