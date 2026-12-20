@@ -14,6 +14,7 @@ import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
 import { HomePage } from '../pages/HomePage';
 import { LoginPage } from '../pages/LoginPage';
 import { LotDetailsPage } from '../pages/LotDetailsPage';
+import { LotSearchPage } from '../pages/LotSearchPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { RegisterPage } from '../pages/RegisterPage';
 import { ResetPasswordPage } from '../pages/ResetPasswordPage';
@@ -27,6 +28,7 @@ export function AppRouter() {
         <Route index element={<HomePage />} />
         <Route path="auctions" element={<AuctionsPage />} />
         <Route path="auctions/:auctionId" element={<AuctionDetailsPage />} />
+        <Route path="lots" element={<LotSearchPage />} />
         <Route
           path="auctions/:auctionId/lots/:lotId"
           element={<LotDetailsPage />}

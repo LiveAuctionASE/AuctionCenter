@@ -1,5 +1,6 @@
 import { isAxiosError } from 'axios';
 import type { Auction, Lot } from '../types/auction';
+import { apiParams, type CatalogFilters } from '../utils/catalogSearch';
 import { sampleAuctions, sampleLots } from './sampleData';
 import { apiClient } from './apiClient';
 import { env } from '../config/env';
@@ -31,4 +32,10 @@ export async function getLot(id: string): Promise<Lot | null> {
   return env.useSampleAuctions
     ? (sampleLots.find((lot) => lot.id === id) ?? null)
     : getOrNull<Lot>(`/lots/${encodeURIComponent(id)}`);
+}
+// Public lot search. It always uses the API (or demo mode), also when sample
+// auctions are on, so query parameters and errors behave as in production.
+export async function searchLots(filters: CatalogFilters): Promise<Lot[]> {
+  return (await apiClient.get<Lot[]>('/lots', { params: apiParams(filters) }))
+    .data;
 }

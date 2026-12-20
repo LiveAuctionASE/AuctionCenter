@@ -10,6 +10,7 @@ export type NavItem = {
 export const navItems: NavItem[] = [
   { to: '/', label: 'Home', end: true, audience: 'everyone' },
   { to: '/auctions', label: 'Auctions', audience: 'everyone' },
+  { to: '/lots', label: 'Search lots', audience: 'everyone' },
   {
     to: '/catalogue',
     label: 'Prepare lots',

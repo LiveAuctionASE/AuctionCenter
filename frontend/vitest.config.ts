@@ -19,6 +19,8 @@ export default defineConfig({
           'src/utils/lotForm.ts',
           'src/utils/auctionForm.ts',
           'src/utils/localTime.ts',
+          'src/utils/catalogSearch.ts',
+          'src/demo/catalogSearch.ts',
           'src/utils/lotPhotos.ts',
           'src/services/apiClient.ts',
           'src/services/sessionSync.ts',
