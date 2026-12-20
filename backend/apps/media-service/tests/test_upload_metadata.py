@@ -15,6 +15,14 @@ def test_upload_saves_metadata(tmp_path, monkeypatch, media_cleanup):
     monkeypatch.setattr(main, "STORAGE_DIR", tmp_path)
     monkeypatch.setattr(main, "get_user_id", lambda authorization: user_id)
 
+    original_persist_metadata = main.persist_metadata
+
+    def persist_and_register(**metadata):
+        media_cleanup.append(metadata["file_id"])
+        return original_persist_metadata(**metadata)
+
+    monkeypatch.setattr(main, "persist_metadata", persist_and_register)
+
     content = b"Hello LiveBid"
 
     response = client.post(
@@ -23,10 +31,9 @@ def test_upload_saves_metadata(tmp_path, monkeypatch, media_cleanup):
         files={"file": ("sample.txt", content, "text/plain")},
     )
 
-    assert response.status_code == 201
-    file_id = UUID(response.json()["id"])
+    assert response.status_code == 201, "File upload failed"
 
-    media_cleanup.append(file_id)
+    file_id = UUID(response.json()["id"])
 
     with closing(get_connection()) as connection:
         with closing(connection.cursor()) as cursor:
@@ -42,7 +49,8 @@ def test_upload_saves_metadata(tmp_path, monkeypatch, media_cleanup):
 
             row = cursor.fetchone()
 
-            assert row is not None
+            assert row is not None, "Uploaded file metadata was not saved"
+
             assert tuple(row) == (
                 "sample.txt",
                 str(file_id),
@@ -50,4 +58,4 @@ def test_upload_saves_metadata(tmp_path, monkeypatch, media_cleanup):
                 len(content),
                 "active",
                 user_id,
-            )
+            ), "Uploaded file metadata does not match expected values"

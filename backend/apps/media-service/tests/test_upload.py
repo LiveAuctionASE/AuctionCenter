@@ -20,14 +20,14 @@ def test_upload_file(tmp_path, monkeypatch):
         files={"file": ("sample.txt", b"Hello LiveBid", "text/plain")},
     )
 
-    assert response.status_code == 201
+    assert response.status_code == 201, "File upload failed"
 
     data = response.json()
 
-    assert data["filename"] == "sample.txt"
-    assert data["id"]
+    assert data.get("filename") == "sample.txt", "Incorrect filename returned"
+    assert data.get("id"), "Uploaded file ID is missing"
 
     saved_file = tmp_path / data["id"]
 
-    assert saved_file.exists()
-    assert saved_file.read_bytes() == b"Hello LiveBid"
+    assert saved_file.exists(), "Uploaded file was not saved"
+    assert saved_file.read_bytes() == b"Hello LiveBid", "Incorrect saved file content"
