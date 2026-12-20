@@ -38,3 +38,12 @@ def upload_file(
         "id": str(file_id),
         "filename": filename,
     }
+
+
+def retrieve_file(metadata, storage_dir):
+    file_path = storage_dir / metadata["storage_path"]
+
+    if not file_path.is_file():
+        return None
+
+    return file_path

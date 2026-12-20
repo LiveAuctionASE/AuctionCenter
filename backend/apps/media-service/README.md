@@ -6,7 +6,8 @@ file uploads, local file storage, file metadata, and retrieval.
 ## Current Status
 
 FastAPI service with a health check endpoint, file upload,
-local file storage, and PostgreSQL metadata persistence.
+local file storage, PostgreSQL metadata persistence,
+and file retrieval by ID.
 
 Automated tests are integrated into the backend CI pipeline.
 
@@ -132,6 +133,16 @@ Endpoint: `POST /api/media/upload`
 
 Uploaded files are excluded from Git.
 
+## File Retrieval
+
+Endpoint: `GET /api/media/{file_id}`
+
+- Retrieves a file using its UUID.
+- Returns the original file content, filename, and content type.
+- Returns HTTP 200 on successful retrieval.
+- Returns HTTP 422 for invalid file IDs.
+- Returns HTTP 404 if the metadata or stored file is missing.
+
 ## File Metadata
 
 The following metadata is stored in PostgreSQL:
@@ -149,7 +160,7 @@ The Media Service separates responsibilities into
 independent modules:
 
 - `main.py`: API endpoints and dependency configuration.
-- `media_service.py`: File upload workflow and business logic.
+- `media_service.py`: File upload and retrieval workflows and business logic.
 - `media_repository.py`: Database operations for file metadata.
 - `database.py`: PostgreSQL connection management.
 - `migrate.py`: Database migration execution.
@@ -174,6 +185,9 @@ Automated tests cover:
 - File metadata persistence.
 - Upload and database integration.
 - File cleanup when metadata persistence fails.
+- File retrieval and response headers.
+- Upload and retrieval integration.
+- Invalid file IDs and missing files.
 
 ## Continuous Integration
 
@@ -191,5 +205,4 @@ http://localhost:3002/docs
 
 ## Current Limitations
 
-- File retrieval by ID is not implemented yet.
 - File type and size validation are not implemented yet.
