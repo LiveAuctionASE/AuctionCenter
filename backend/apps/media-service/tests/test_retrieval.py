@@ -1,0 +1,73 @@
+from uuid import uuid4
+
+from fastapi.testclient import TestClient
+
+import main
+
+client = TestClient(main.app)
+
+
+def test_retrieve_file(tmp_path, monkeypatch):
+    file_id = uuid4()
+    content = b"Hello LiveBid"
+
+    (tmp_path / str(file_id)).write_bytes(content)
+
+    monkeypatch.setattr(main, "STORAGE_DIR", tmp_path)
+    monkeypatch.setattr(
+        main,
+        "load_metadata",
+        lambda file_id: {
+            "original_filename": "sample.txt",
+            "storage_path": str(file_id),
+            "content_type": "text/plain",
+        },
+    )
+
+    response = client.get(f"/api/media/{file_id}")
+
+    assert response.status_code == 200, "Expected successful file retrieval"
+    assert response.content == content, "Retrieved file content is incorrect"
+    assert response.headers["content-type"].startswith("text/plain"), (
+        "Incorrect content type"
+    )
+    assert "sample.txt" in response.headers["content-disposition"], (
+        "Original filename is missing"
+    )
+
+
+def test_upload_then_retrieve_file(tmp_path, monkeypatch, media_cleanup):
+    user_id = uuid4()
+    content = b"Hello LiveBid"
+
+    monkeypatch.setattr(main, "STORAGE_DIR", tmp_path)
+    monkeypatch.setattr(main, "get_user_id", lambda authorization: user_id)
+
+    original_persist_metadata = main.persist_metadata
+
+    def persist_and_register(**metadata):
+        media_cleanup.append(metadata["file_id"])
+        return original_persist_metadata(**metadata)
+
+    monkeypatch.setattr(main, "persist_metadata", persist_and_register)
+
+    upload_response = client.post(
+        "/api/media/upload",
+        headers={"Authorization": "Bearer test-token"},
+        files={"file": ("sample.txt", content, "text/plain")},
+    )
+
+    assert upload_response.status_code == 201, "File upload failed"
+
+    file_id = upload_response.json()["id"]
+
+    response = client.get(f"/api/media/{file_id}")
+
+    assert response.status_code == 200, "File retrieval failed"
+    assert response.content == content, "Retrieved file content is incorrect"
+
+
+def test_retrieve_unknown_file_returns_404(migrated_database):
+    response = client.get(f"/api/media/{uuid4()}")
+
+    assert response.status_code == 404, "Unknown file ID must return HTTP 404"
