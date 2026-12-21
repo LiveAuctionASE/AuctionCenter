@@ -1,6 +1,7 @@
 import type { AdminAccount } from '../../types/access';
 import { AccountAccessForm } from './AccountAccessForm';
 import { AccountSummary } from '../molecules/AccountSummary';
+import { StatusBadge } from '../atoms/StatusBadge';
 
 export function AccountAccessCard({
   account,
@@ -12,14 +13,16 @@ export function AccountAccessCard({
   onSaved: (account: AdminAccount) => void;
 }) {
   return (
-    <article className="account-card">
+    <article className="account-card surface-panel">
       <AccountSummary name={account.name} email={account.email}>
         <div className="account-badges">
-          <span className={`account-status account-status-${account.status}`}>
-            <span aria-hidden="true" />
+          <StatusBadge
+            tone={account.status === 'active' ? 'success' : 'neutral'}
+            dot={account.status === 'active'}
+          >
             {account.status === 'active' ? 'Active' : 'Disabled'}
-          </span>
-          {isCurrentUser && <span className="account-self">You</span>}
+          </StatusBadge>
+          {isCurrentUser && <StatusBadge>You</StatusBadge>}
         </div>
       </AccountSummary>
       <AccountAccessForm account={account} onSaved={onSaved} />

@@ -5,6 +5,7 @@ type TextFieldProps = ComponentPropsWithRef<'input'> & {
   label: string;
   hint?: string;
   error?: string;
+  hintPosition?: 'before' | 'after';
 };
 
 export function TextField({
@@ -12,6 +13,7 @@ export function TextField({
   hint,
   error,
   id,
+  hintPosition = 'before',
   ...inputProps
 }: TextFieldProps) {
   const generatedId = useId();
@@ -24,7 +26,7 @@ export function TextField({
   return (
     <div className="field">
       <label htmlFor={inputId}>{label}</label>
-      {hint && (
+      {hint && hintPosition === 'before' && (
         <p id={hintId} className="field-hint">
           {hint}
         </p>
@@ -35,6 +37,11 @@ export function TextField({
         aria-describedby={describedBy}
         {...inputProps}
       />
+      {hint && hintPosition === 'after' && (
+        <p id={hintId} className="field-hint">
+          {hint}
+        </p>
+      )}
       {error && (
         <p id={errorId} className="field-error">
           {error}

@@ -222,7 +222,7 @@ test('cataloguers create and edit prepared lots', async ({ page }) => {
       status: 'ready',
     },
   );
-  await page.getByRole('button', { name: 'Edit Prepared watch' }).click();
+  await page.getByRole('button', { name: 'Edit lot Prepared watch' }).click();
   const edit = page.getByRole('form', { name: 'Edit lot', exact: true });
   await edit.getByLabel('Title', { exact: true }).fill('Updated watch');
   await edit.getByRole('button', { name: 'Save lot' }).click();

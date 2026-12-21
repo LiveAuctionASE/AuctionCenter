@@ -14,6 +14,11 @@ import { TextField } from '../molecules/TextField';
 import { TextAreaField } from '../molecules/TextAreaField';
 import { SelectField } from '../molecules/SelectField';
 import { Alert } from '../molecules/Alert';
+import { FieldGroup } from '../molecules/FieldGroup';
+import { Section } from '../molecules/Section';
+import { LotStatusBadge } from '../molecules/LotStatusBadge';
+import { Icon } from '../atoms/Icon';
+import { Button } from '../atoms/Button';
 import { ActionForm } from './ActionForm';
 import { PhotoManager } from './PhotoManager';
 function MoneyField({
@@ -40,6 +45,7 @@ function MoneyField({
       min="0.01"
       step="0.01"
       inputMode="decimal"
+      placeholder="0.00"
       defaultValue={value}
       error={error}
       required={required}
@@ -86,11 +92,13 @@ export function LotEditor({
   auctions,
   lots = [],
   onSaved,
+  onCancel,
 }: {
   lot?: CatalogueLot;
   auctions: ManagedAuction[];
   lots?: CatalogueLot[];
   onSaved: () => void;
+  onCancel?: () => void;
 }) {
   const { draft, keepIfSessionEnded, clear } = useFormDraft(
     `lot:${lot?.id ?? 'new'}`,
@@ -100,6 +108,9 @@ export function LotEditor({
     photos: startPhotos(lot, draft),
   }));
   const values = start.values;
+  const [status, setStatus] = useState<'draft' | 'ready'>(
+    values.status === 'ready' ? 'ready' : 'draft',
+  );
   // A session can also end during a photo upload; keep the entries then too.
   const photos = useLotPhotos(
     start.photos.photos,
@@ -121,123 +132,200 @@ export function LotEditor({
     savedClosesAt: lot?.closesAt,
   };
   return (
-    <ActionForm
-      label={lot ? 'Edit lot' : 'Create lot'}
-      submitLabel="Save lot"
-      successMessage="Lot saved"
-      validate={(data) => lotErrors(data, context)}
-      action={async (data) => {
-        try {
-          await saveLot(lot?.id, lotInput(data, context));
-          clear();
-          onSaved();
-        } catch (error) {
-          keepIfSessionEnded(error, data, photoDraft(photos));
-          throw error;
-        }
-      }}
+    <Section
+      variant="panel"
+      className="lot-editor-panel"
+      title={lot ? 'Edit lot' : 'Create lot'}
+      description={
+        lot
+          ? `Editing lot ${lot.lotNumber}: ${lot.title}. Save your changes or cancel to create a new lot.`
+          : undefined
+      }
+      action={<LotStatusBadge status={status} />}
     >
-      {(errors) => (
-        <>
-          {draft && (
-            <Alert tone="success" title="Your entries were kept">
-              <p>
-                Your session ended before they were saved. Check them and save
-                again.
+      <ActionForm
+        label={lot ? 'Edit lot' : 'Create lot'}
+        className="lot-editor"
+        submitLabel={
+          <>
+            <Icon name="save" />
+            Save lot
+          </>
+        }
+        actionHint={
+          <>
+            <Icon name="lock" />
+            Not visible to bidders until published
+          </>
+        }
+        stickyActions
+        secondaryAction={
+          onCancel ? (
+            <Button variant="secondary" onClick={onCancel}>
+              {lot ? 'Cancel editing' : 'Cancel'}
+            </Button>
+          ) : undefined
+        }
+        successMessage="Lot saved"
+        validate={(data) => lotErrors(data, context)}
+        action={async (data) => {
+          try {
+            await saveLot(lot?.id, lotInput(data, context));
+            clear();
+            onSaved();
+          } catch (error) {
+            keepIfSessionEnded(error, data, photoDraft(photos));
+            throw error;
+          }
+        }}
+      >
+        {(errors) => (
+          <>
+            {draft && (
+              <Alert tone="success" title="Your entries were kept">
+                <p>
+                  Your session ended before they were saved. Check them and save
+                  again.
+                </p>
+              </Alert>
+            )}
+            <FieldGroup
+              title="Lot details"
+              icon="file"
+              step="01"
+              description="Start with the story behind your lot."
+            >
+              <div className="field-grid">
+                <SelectField
+                  name="auctionId"
+                  label="Auction"
+                  error={errors.auctionId}
+                  defaultValue={values.auctionId}
+                  required
+                >
+                  <option value="">Select a draft auction</option>
+                  {auctions.map((auction) => (
+                    <option key={auction.id} value={auction.id}>
+                      {auction.title}
+                    </option>
+                  ))}
+                </SelectField>
+                <TextField
+                  name="lotNumber"
+                  label="Lot number"
+                  placeholder="e.g. 001"
+                  hint="A unique number within this auction."
+                  hintPosition="after"
+                  type="number"
+                  min="1"
+                  step="1"
+                  defaultValue={values.lotNumber}
+                  error={errors.lotNumber}
+                  required
+                />
+              </div>
+              <TextField
+                name="title"
+                label="Title"
+                placeholder="e.g. Italian scooter, 1966"
+                defaultValue={values.title}
+                error={errors.title}
+                required
+              />
+              <div className="field-grid">
+                <TextAreaField
+                  name="description"
+                  label="Description"
+                  placeholder="Tell bidders what makes this lot special…"
+                  defaultValue={values.description}
+                  error={errors.description}
+                  required
+                />
+                <TextAreaField
+                  name="conditionReport"
+                  label="Condition report"
+                  placeholder="Note the condition, wear, or any restoration…"
+                  defaultValue={values.conditionReport}
+                  error={errors.conditionReport}
+                  required
+                />
+              </div>
+            </FieldGroup>
+            <FieldGroup
+              title="Valuation"
+              icon="euro"
+              step="02"
+              description="Set a starting point and guide bidder expectations."
+            >
+              <div className="field-grid">
+                <MoneyField
+                  name="startingPrice"
+                  label="Starting price (€)"
+                  value={values.startingPrice}
+                  error={errors.startingPrice}
+                />
+                <MoneyField
+                  name="reservePrice"
+                  label="Reserve price (€, optional)"
+                  value={values.reservePrice}
+                  error={errors.reservePrice}
+                  required={false}
+                />
+                <MoneyField
+                  name="estimateLow"
+                  label="Lower estimate (€)"
+                  value={values.estimateLow}
+                  error={errors.estimateLow}
+                />
+                <MoneyField
+                  name="estimateHigh"
+                  label="Upper estimate (€)"
+                  value={values.estimateHigh}
+                  error={errors.estimateHigh}
+                />
+              </div>
+              <p className="private-note">
+                <Icon name="lock" />
+                Hidden from bidders. The lot is not sold below this price.
               </p>
-            </Alert>
-          )}
-          <SelectField
-            name="auctionId"
-            label="Auction"
-            error={errors.auctionId}
-            defaultValue={values.auctionId}
-            required
-          >
-            <option value="">Select an auction</option>
-            {auctions.map((auction) => (
-              <option key={auction.id} value={auction.id}>
-                {auction.title}
-              </option>
-            ))}
-          </SelectField>
-          <TextField
-            name="lotNumber"
-            label="Lot number"
-            type="number"
-            min="1"
-            step="1"
-            defaultValue={values.lotNumber}
-            error={errors.lotNumber}
-            required
-          />
-          <TextField
-            name="title"
-            label="Title"
-            defaultValue={values.title}
-            error={errors.title}
-            required
-          />
-          <TextAreaField
-            name="description"
-            label="Description"
-            defaultValue={values.description}
-            error={errors.description}
-            required
-          />
-          <TextAreaField
-            name="conditionReport"
-            label="Condition report"
-            defaultValue={values.conditionReport}
-            error={errors.conditionReport}
-            required
-          />
-          <MoneyField
-            name="startingPrice"
-            label="Starting price (€)"
-            value={values.startingPrice}
-            error={errors.startingPrice}
-          />
-          <MoneyField
-            name="estimateLow"
-            label="Lower estimate (€)"
-            value={values.estimateLow}
-            error={errors.estimateLow}
-          />
-          <MoneyField
-            name="estimateHigh"
-            label="Upper estimate (€)"
-            value={values.estimateHigh}
-            error={errors.estimateHigh}
-          />
-          <MoneyField
-            name="reservePrice"
-            label="Reserve price (€, optional)"
-            hint="Hidden from bidders. The lot is not sold below this price."
-            value={values.reservePrice}
-            error={errors.reservePrice}
-            required={false}
-          />
-          <TextField
-            name="closesAt"
-            label="Closes at (your local time)"
-            hint={`Time zone: ${localTimeZone()}. Must be within the auction's schedule.`}
-            type="datetime-local"
-            defaultValue={values.closesAt}
-            error={errors.closesAt}
-            required
-          />
-          <PhotoManager state={photos} error={errors.photos} />
-          <SelectField
-            name="status"
-            label="Preparation status"
-            defaultValue={values.status}
-          >
-            <option value="draft">Draft</option>
-            <option value="ready">Ready for publication</option>
-          </SelectField>
-        </>
-      )}
-    </ActionForm>
+            </FieldGroup>
+            <PhotoManager state={photos} error={errors.photos} />
+            <FieldGroup
+              title="Schedule and preparation"
+              icon="calendar"
+              step="04"
+              description="Choose when your lot closes and how ready it is."
+            >
+              <div className="field-grid">
+                <TextField
+                  name="closesAt"
+                  label="Closes at (your local time)"
+                  hint={`Time zone: ${localTimeZone()}. Must be within the auction's schedule.`}
+                  hintPosition="after"
+                  type="datetime-local"
+                  defaultValue={values.closesAt}
+                  error={errors.closesAt}
+                  required
+                />
+                <SelectField
+                  name="status"
+                  label="Preparation status"
+                  value={status}
+                  onChange={(event) =>
+                    setStatus(
+                      event.target.value === 'ready' ? 'ready' : 'draft',
+                    )
+                  }
+                  hint="Ready lots can be included when the auction is published."
+                >
+                  <option value="draft">Draft</option>
+                  <option value="ready">Ready for publication</option>
+                </SelectField>
+              </div>
+            </FieldGroup>
+          </>
+        )}
+      </ActionForm>
+    </Section>
   );
 }

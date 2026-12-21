@@ -13,12 +13,15 @@ export type FieldErrors = Record<string, string | undefined>;
 type Props = {
   label: string;
   className?: string;
-  submitLabel: string;
+  submitLabel: ReactNode;
   successMessage?: string;
   resetOnSuccess?: boolean;
   action: (data: FormData) => Promise<unknown>;
   validate?: (data: FormData) => FieldErrors;
   children?: ReactNode | ((errors: FieldErrors) => ReactNode);
+  secondaryAction?: ReactNode;
+  stickyActions?: boolean;
+  actionHint?: ReactNode;
 };
 export function ActionForm({
   label,
@@ -29,6 +32,9 @@ export function ActionForm({
   action,
   validate,
   children,
+  secondaryAction,
+  stickyActions = false,
+  actionHint,
 }: Props) {
   const pending = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -88,9 +94,25 @@ export function ActionForm({
       {saved && <Alert tone="success" title={successMessage} />}
       <fieldset disabled={busy} className="form-fields">
         {typeof children === 'function' ? children(errors) : children}
-        <Button type="submit" isLoading={busy}>
-          {submitLabel}
-        </Button>
+        {secondaryAction || stickyActions ? (
+          <div
+            className={['form-actions', stickyActions && 'form-actions-sticky']
+              .filter(Boolean)
+              .join(' ')}
+          >
+            {actionHint && (
+              <span className="form-action-hint">{actionHint}</span>
+            )}
+            {secondaryAction}
+            <Button type="submit" isLoading={busy}>
+              {submitLabel}
+            </Button>
+          </div>
+        ) : (
+          <Button type="submit" isLoading={busy}>
+            {submitLabel}
+          </Button>
+        )}
       </fieldset>
     </form>
   );

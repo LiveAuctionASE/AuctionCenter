@@ -112,7 +112,8 @@ test('cataloguers create a lot with estimates, a hidden reserve and ordered phot
   });
 
   await page.reload();
-  await page.getByRole('button', { name: 'Edit Prepared watch' }).click();
+  await page.getByRole('tab', { name: /^Lots/ }).click();
+  await page.getByRole('button', { name: 'Edit lot Prepared watch' }).click();
   const edit = page.getByRole('form', { name: 'Edit lot', exact: true });
   await expect(edit.getByLabel('Condition report')).toHaveValue(
     'Small scratch on the case.',
@@ -280,14 +281,15 @@ test('published lots cannot be changed through the draft editor', async ({
       ? { status: 409, json: { code: 'LOT_NOT_EDITABLE' } }
       : catalogueApi([], [draftLot, published])(request),
   );
-  await page.goto('/catalogue');
+  await page.goto('/catalogue?tab=lots');
   await expect(
     page.getByRole('heading', { name: '2. Sold clock', exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Edit Sold clock' }),
+    page.getByRole('button', { name: 'Edit lot Sold clock' }),
   ).toHaveCount(0);
-  await page.getByRole('button', { name: 'Edit Prepared watch' }).click();
+  await page.getByRole('tab', { name: /^Lots/ }).click();
+  await page.getByRole('button', { name: 'Edit lot Prepared watch' }).click();
   const edit = page.getByRole('form', { name: 'Edit lot', exact: true });
   await edit.getByLabel('Title', { exact: true }).fill('Changed watch');
   await edit.getByRole('button', { name: 'Save lot' }).click();
@@ -314,7 +316,8 @@ test('lot closing times around daylight-saving changes are never silently shifte
     catalogueApi([], [nightLot], [nightAuction]),
   );
   await page.goto('/catalogue');
-  await page.getByRole('button', { name: 'Edit Prepared watch' }).click();
+  await page.getByRole('tab', { name: /^Lots/ }).click();
+  await page.getByRole('button', { name: 'Edit lot Prepared watch' }).click();
   await expect(page).toHaveURL(/\/catalogue\?lot=lot-1$/);
   const edit = page.getByRole('form', { name: 'Edit lot', exact: true });
   await edit.getByLabel('Title', { exact: true }).fill('Night watch');
@@ -325,6 +328,7 @@ test('lot closing times around daylight-saving changes are never silently shifte
     requests.find((entry) => entry.method === 'PATCH')?.body,
   ).toMatchObject({ title: 'Night watch', closesAt: '2027-10-31T01:30:30Z' });
 
+  await page.getByRole('tab', { name: 'Create lot', exact: true }).click();
   const form = page.getByRole('form', { name: 'Create lot', exact: true });
   const closesAt = form.getByLabel('Closes at (your local time)');
   await fillLot(form, { lotNumber: '2', closesAt: '2027-10-31T02:30' });
@@ -360,7 +364,8 @@ test('entries and photos survive a session that ends during a save, so the catal
   });
   await mockPhotoUploads(page, { uploaded });
   await page.goto('/catalogue');
-  await page.getByRole('button', { name: 'Edit Prepared watch' }).click();
+  await page.getByRole('tab', { name: /^Lots/ }).click();
+  await page.getByRole('button', { name: 'Edit lot Prepared watch' }).click();
   const edit = page.getByRole('form', { name: 'Edit lot', exact: true });
   await edit.getByLabel('Title', { exact: true }).fill('Restored watch');
   await edit.getByLabel('Reserve price (€, optional)').fill('120');
@@ -405,7 +410,8 @@ test('entries and photos survive a session that ends during a save, so the catal
   });
 
   // After a successful save the kept entries are gone.
-  await page.getByRole('button', { name: 'Edit Restored watch' }).click();
+  await page.getByRole('tab', { name: /^Lots/ }).click();
+  await page.getByRole('button', { name: 'Edit lot Restored watch' }).click();
   await expect(
     page.getByRole('form', { name: 'Edit lot', exact: true }),
   ).toBeVisible();
@@ -548,20 +554,23 @@ for (const screen of [
     const heading = page.getByRole('heading', { name: 'Edit lot' });
     const edit = page.getByRole('form', { name: 'Edit lot', exact: true });
     const title = edit.getByLabel('Title', { exact: true });
-    const lastLot = page.getByRole('button', { name: 'Edit Watch 4' });
+    const lastLot = page.getByRole('button', { name: 'Edit lot Watch 4' });
 
+    await page.getByRole('tab', { name: /^Lots/ }).click();
     await lastLot.click();
     await expect(heading).toBeInViewport();
     await expect(edit.getByLabel('Auction', { exact: true })).toBeFocused();
     await expect(title).toHaveValue('Watch 4');
 
     await title.fill('Unsaved title');
+    await page.getByRole('tab', { name: /^Lots/ }).click();
     await lastLot.click();
     await expect(heading).toBeInViewport();
     await expect(edit.getByLabel('Auction', { exact: true })).toBeFocused();
     await expect(title).toHaveValue('Unsaved title');
 
-    await page.getByRole('button', { name: 'Edit Watch 2' }).click();
+    await page.getByRole('tab', { name: /^Lots/ }).click();
+    await page.getByRole('button', { name: 'Edit lot Watch 2' }).click();
     await expect(heading).toBeInViewport();
     await expect(title).toHaveValue('Watch 2');
   });

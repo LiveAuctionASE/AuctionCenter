@@ -131,16 +131,34 @@ button. It closes after choosing a page, on browser Back/Forward, and with Escap
 Use these instead of writing new markup and styles. Open
 <http://localhost:5173/style-guide> while `npm run dev` runs to see them all.
 
-| Component         | Use it for                                                                                                          |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `Button`          | Actions, `primary` or `secondary`. `isLoading` shows a spinner and disables it, so a form cannot be submitted twice |
-| `ButtonLink`      | A link that looks like a button                                                                                     |
-| `TextField`       | A labelled input with optional `hint` and `error`, linked for screen readers                                        |
-| `Card`, `Section` | Grouped content and titled page sections. `Card` takes an optional `media` (an image above the title)               |
-| `LoadingState`    | Content that is still loading                                                                                       |
-| `Alert`           | `tone="error"` (optional `onRetry`) or `tone="success"` messages                                                    |
-| `EmptyState`      | A list with nothing to show yet                                                                                     |
-| `TableContainer`  | Wraps a `<table>` so it scrolls inside its frame on small screens                                                   |
+| Component         | Use it for                                                                                                                                                  |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Button`          | Actions, `primary` or `secondary`. `isLoading` shows a spinner and disables it, so a form cannot be submitted twice                                         |
+| `ButtonLink`      | A link that looks like a button                                                                                                                             |
+| `TextField`       | A labelled input with optional `hint` and `error`, linked for screen readers                                                                                |
+| `Card`, `Section` | Grouped content and titled page sections. `Card` accepts `media` and a `panel` variant; `Section` has full-width `panel` and two-column `settings` variants |
+| `LoadingState`    | Content that is still loading                                                                                                                               |
+| `Alert`           | `tone="error"` (optional `onRetry`) or `tone="success"` messages                                                                                            |
+| `EmptyState`      | A list with nothing to show yet                                                                                                                             |
+| `TableContainer`  | Wraps a `<table>` so it scrolls inside its frame on small screens                                                                                           |
+
+Account and staff pages share the `settings-page` layout, `PageHeader` (title,
+description and optional action), and `surface-panel` styles. Use `StatusBadge`
+for text statuses with neutral, success, info or warning tones, and `FieldGroup` for
+labelled groups of form fields. `CatalogueLotCard` and `ManagedAuctionCard`
+compose the shared card, image, schedule and action primitives. `ActionForm`
+accepts a `secondaryAction` beside its submit button and optional `stickyActions`
+for long forms; both actions remain disabled while a submission is pending.
+The catalogue uses accessible `TabList` / `TabPanel` components for its form and
+lots views. The selected tab is kept in the address (`?tab=lots`); editing keeps
+`?lot=…`. Hidden panels stay mounted so switching tabs preserves unsaved fields
+and uploaded photos. Saving refreshes the list and opens the Lots tab. Cancelling
+an edit resets the form; Cancel on a new lot returns to the list and keeps its
+entries. The full-width form uses numbered `FieldGroup` sections, paired fields,
+`FileUploadField` for selection or drag and drop, and sticky actions. The Lots tab
+uses `SummaryStat`, status filtering, and a responsive grid of image cards.
+`LotStatusBadge` preserves separate Draft, Ready for publication, and Published
+statuses. Published cards link to the public lot view and have no edit action.
 
 Colours, spacing, borders, and the radius are CSS variables at the top of
 `index.css`.
