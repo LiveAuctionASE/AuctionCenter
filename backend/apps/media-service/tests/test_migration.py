@@ -28,4 +28,4 @@ def test_media_files_migration():
                 "uploaded_at",
                 "status",
                 "created_by",
-            }
+            }, "Media files table has an incorrect schema"
