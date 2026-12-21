@@ -22,7 +22,14 @@ export function TabList({
       aria-label={label}
       onKeyDown={(event) => {
         if (event.altKey || event.ctrlKey || event.metaKey) return;
-        const current = tabs.findIndex((tab) => tab.id === value);
+        const buttons = Array.from(
+          event.currentTarget.querySelectorAll<HTMLButtonElement>(
+            '[role="tab"]',
+          ),
+        );
+        // Focus moves immediately; the URL-backed selection can still be pending.
+        const current = buttons.findIndex((button) => button === event.target);
+        if (current === -1) return;
         const index = {
           ArrowRight: (current + 1) % tabs.length,
           ArrowLeft: (current + tabs.length - 1) % tabs.length,
@@ -31,10 +38,9 @@ export function TabList({
         }[event.key];
         if (index === undefined) return;
         event.preventDefault();
-        if (tabs[index].id !== value) onChange(tabs[index].id);
-        event.currentTarget
-          .querySelectorAll<HTMLButtonElement>('[role="tab"]')
-          [index]?.focus();
+        if (index !== current || tabs[index].id !== value)
+          onChange(tabs[index].id);
+        buttons[index]?.focus();
       }}
     >
       {tabs.map((tab) => (
