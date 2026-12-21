@@ -341,12 +341,12 @@ jobs:
           done < .env.example
 
       - name: Build versioned backend images
-        run: docker compose build api-gateway users-service
+        run: docker compose build api-gateway users-service media-service
 
       - name: Start backend containers
         run: |
           docker compose up -d --no-build --wait --wait-timeout 120 \
-            postgres mailpit users-service api-gateway
+            postgres mailpit users-service api-gateway media-service
 
       - name: Verify backend containers
         run: bash scripts/smoke-container.sh
@@ -356,6 +356,7 @@ jobs:
           docker image save \
             "auctioncenter-api-gateway:$IMAGE_VERSION" \
             "auctioncenter-users-service:$IMAGE_VERSION" \
+            "auctioncenter-media-service:$IMAGE_VERSION" \
             | gzip > backend-images.tar.gz
 
       - name: Upload Docker images

@@ -49,7 +49,7 @@ Never commit real credentials or `.env` files.
 
 ### Database Migration
 
-Run the following command before starting the service:
+Run the following command before starting the service locally:
 
 ```bash
 python migrate.py
@@ -64,6 +64,31 @@ be executed repeatedly.
 python -m uvicorn main:app --port 3002
 ```
 
+## Docker Deployment
+
+Run the following commands from the `backend/` directory.
+
+Ensure that `backend/.env` is configured with the required
+database password and shared JWT settings.
+
+```bash
+docker compose up -d --build --wait media-service
+```
+
+- The Media Service uses the existing PostgreSQL container.
+- Database migrations run automatically before the service starts.
+- The service runs as a non-root user.
+- The API is available at http://localhost:3002.
+- Uploaded files are stored in the `media_storage` named volume.
+- File metadata persists in the `postgres_data` named volume.
+- Container replacement preserves uploaded files and metadata.
+
+For versioned deployment, rollback, and container smoke tests,
+see the [Backend Docker documentation](../../README.md#docker).
+
+Do not delete the named volumes unless permanent data deletion
+is intended.
+
 ## Health Check
 
 GET http://localhost:3002/api/health
@@ -73,6 +98,26 @@ Expected response:
 ```json
 {"status": "ok"}
 ```
+
+### Database Health Check
+
+GET http://localhost:3002/api/health/database
+
+Expected response:
+
+```json
+{
+  "status": "connected",
+  "database": {
+    "current_user": "media_service_user",
+    "current_database": "auctioncenter_db",
+    "current_schema": "public"
+  }
+}
+```
+
+Database connectivity is verified through automated tests
+and container smoke tests.
 
 ## File Upload
 
@@ -151,7 +196,8 @@ instance, installs Python dependencies, runs database
 migration, and executes automated tests.
 
 The Media Service checks are included in the backend
-quality gate.
+quality gate. The Docker job also builds and smoke-tests
+the versioned Media Service image.
 
 ## API Documentation
 
@@ -160,4 +206,3 @@ http://localhost:3002/docs
 ## Current Limitations
 
 - File type and size validation are not implemented yet.
-- Media Service Docker deployment is not implemented yet.
