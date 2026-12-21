@@ -236,18 +236,20 @@ and direct pushes. Workflow files alone do not enable these GitHub settings.
 - Production build verification.
 - API and database smoke tests.
 
-### Media Service checks (Python 3.14 / FastAPI)
+### Python services checks (Python 3.14 / FastAPI)
+
+Python services use a shared CI matrix. Currently, the matrix includes the Media Service.
 
 - Python dependency installation.
 - Ruff linting and formatting checks.
 - Code duplication analysis using jscpd (maximum 5%).
 - PostgreSQL database setup and migrations.
 - Automated tests with pytest and coverage reporting.
-- Media Service API smoke tests.
+- Python service API smoke tests.
 
 ### Backend Docker
 
-Docker validation runs after the Backend and Media Service checks succeed.
+Docker validation runs after the Backend and Python services checks succeed.
 
 The CI pipeline:
 
@@ -262,7 +264,7 @@ The CI pipeline:
 The **Backend quality gate** requires all of the following jobs to pass:
 
 - Backend checks.
-- Media Service checks.
+- Python services checks.
 - Backend Docker build and container smoke tests.
 
 Failed or skipped required jobs cause the quality gate to fail.

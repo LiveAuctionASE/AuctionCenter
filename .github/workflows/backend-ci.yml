@@ -185,14 +185,28 @@ jobs:
             backend/reports/
           retention-days: 14
 
-  media-service-checks:
-    name: Media Service checks
+  python-services-checks:
+    name: Python checks (${{ matrix.service }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: media-service
+            db_user: media_service_user
+            db_password: ci_media_password
+            coverage_args: >-
+              --cov=main
+              --cov=database
+              --cov=media_service
+              --cov=media_repository
+              --cov=migrate
+
     defaults:
       run:
-        working-directory: backend/apps/media-service
+        working-directory: backend/apps/${{ matrix.service }}
         shell: bash
 
     services:
@@ -214,8 +228,8 @@ jobs:
       DB_HOST: localhost
       DB_PORT: 5432
       DB_NAME: auctioncenter_db
-      DB_USER: media_service_user
-      DB_PASSWORD: ci_media_password
+      DB_USER: ${{ matrix.db_user }}
+      DB_PASSWORD: ${{ matrix.db_password }}
       DB_SCHEMA: public
 
     steps:
@@ -254,43 +268,43 @@ jobs:
             --output reports/duplication \
             .
 
-      - name: Configure media database user
+      - name: Configure service database user
+        if: ${{ matrix.db_user }}
         run: |
           docker exec -i "${{ job.services.postgres.id }}" \
             psql -U auctioncenter_admin -d auctioncenter_db \
-            -v ON_ERROR_STOP=1 <<'SQL'
-          CREATE ROLE media_service_user LOGIN PASSWORD 'ci_media_password';
-          GRANT CONNECT ON DATABASE auctioncenter_db TO media_service_user;
+            -v ON_ERROR_STOP=1 \
+            -v service_user="$DB_USER" \
+            -v service_password="$DB_PASSWORD" <<'SQL'
+          CREATE ROLE :"service_user" LOGIN PASSWORD :'service_password';
+          GRANT CONNECT ON DATABASE auctioncenter_db TO :"service_user";
           REVOKE ALL ON SCHEMA public FROM PUBLIC;
-          GRANT USAGE, CREATE ON SCHEMA public TO media_service_user;
+          GRANT USAGE, CREATE ON SCHEMA public TO :"service_user";
           SQL
 
       - name: Run database migration
+        if: ${{ matrix.db_user }}
         run: python migrate.py
 
       - name: Automated tests and coverage
         run: |
           python -m pytest -v \
-            --cov=main \
-            --cov=database \
-            --cov=media_service \
-            --cov=media_repository \
-            --cov=migrate \
+            ${{ matrix.coverage_args }} \
             --cov-report=term-missing \
             --cov-report=xml:reports/coverage.xml \
             --junitxml=reports/test-results.xml
 
-      - name: Media Service smoke tests
+      - name: Python service smoke tests
         run: |
           mkdir -p reports
 
           python -m uvicorn main:app \
             --host 127.0.0.1 --port 8000 \
-            > reports/media-service.log 2>&1 &
+            > reports/${{ matrix.service }}.log 2>&1 &
 
-          media_pid=$!
+          service_pid=$!
 
-          trap 'kill "$media_pid" 2>/dev/null || true' EXIT
+          trap 'kill "$service_pid" 2>/dev/null || true' EXIT
 
           curl --fail --silent --show-error \
             --retry 15 --retry-all-errors \
@@ -302,14 +316,14 @@ jobs:
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: media-service-reports-${{ github.sha }}
-          path: backend/apps/media-service/reports/
+          name: ${{ matrix.service }}-reports-${{ github.sha }}
+          path: backend/apps/${{ matrix.service }}/reports/
           retention-days: 14
 
 
   docker:
     name: Backend Docker
-    needs: [checks, media-service-checks]
+    needs: [checks, python-services-checks]
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -378,7 +392,7 @@ jobs:
   quality-gate:
     name: Backend quality gate
     if: ${{ always() }}
-    needs: [checks, media-service-checks, docker]
+    needs: [ checks, python-services-checks, docker ]
     runs-on: ubuntu-latest
     timeout-minutes: 2
 
@@ -386,7 +400,7 @@ jobs:
       - name: Require all backend checks to pass
         env:
           CHECKS_RESULT: ${{ needs.checks.result }}
-          MEDIA_RESULT: ${{ needs.media-service-checks.result }}
+          PYTHON_RESULT: ${{ needs.python-services-checks.result }}
           DOCKER_RESULT: ${{ needs.docker.result }}
         run: |
           {
@@ -395,10 +409,10 @@ jobs:
             echo "| Check | Result |"
             echo "| --- | --- |"
             echo "| Backend quality, tests, build and smoke tests | $CHECKS_RESULT |"
-            echo "| Media Service checks | $MEDIA_RESULT |"
+            echo "| Python services checks | $PYTHON_RESULT |"
             echo "| Docker build and container smoke tests | $DOCKER_RESULT |"
           } >> "$GITHUB_STEP_SUMMARY"
 
           test "$CHECKS_RESULT" = success
-          test "$MEDIA_RESULT" = success
+          test "$PYTHON_RESULT" = success
           test "$DOCKER_RESULT" = success
