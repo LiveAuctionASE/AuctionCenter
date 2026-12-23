@@ -33,6 +33,31 @@ it('describes each problem the backend can report', () => {
   ]);
 });
 
+it('names each missing lot and auction detail, and a lot without a title by its number', () => {
+  const untitled = { id: 'l4', lotNumber: 4, title: ' ' };
+  expect(
+    [
+      { code: 'LOT_INFO_MISSING', field: 'title', lot: untitled },
+      { code: 'LOT_INFO_MISSING', field: 'description', lot },
+      { code: 'LOT_INFO_MISSING', field: 'startingPrice', lot },
+      { code: 'LOT_INFO_MISSING', field: 'estimateLow', lot },
+      { code: 'LOT_INFO_MISSING', field: 'estimateHigh', lot },
+      { code: 'LOT_INFO_MISSING', field: 'closesAt', lot },
+      { code: 'AUCTION_INFO_MISSING', field: 'startsAt' },
+      { code: 'AUCTION_INFO_MISSING', field: 'endsAt' },
+    ].map(problemMessage),
+  ).toEqual([
+    'Lot 4 has no title.',
+    'Lot 2 (Lamp) has no description.',
+    'Lot 2 (Lamp) has no starting price.',
+    'Lot 2 (Lamp) has no lower estimate.',
+    'Lot 2 (Lamp) has no upper estimate.',
+    'Lot 2 (Lamp) has no closing time.',
+    'Add the auction start time.',
+    'Add the auction end time.',
+  ]);
+});
+
 it('shows unknown problems with the backend message or their code', () => {
   expect(problemMessage({ code: 'NEW_RULE', message: 'Add a banner.' })).toBe(
     'Add a banner.',

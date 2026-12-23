@@ -62,30 +62,51 @@ function saveSchedule(ctx: DemoContext, auctionId: string) {
   return managed(ctx, auctionId);
 }
 
+const blank = (text: unknown) => typeof text !== 'string' || !text.trim();
+const noAmount = (amount: unknown) =>
+  typeof amount !== 'number' || !(amount > 0);
+const noTime = (time: unknown) =>
+  typeof time !== 'string' || !Number.isFinite(Date.parse(time));
+// Everything a lot needs before it can be published, in the lot form's order.
+const requiredLotInfo = [
+  ['title', blank],
+  ['description', blank],
+  ['conditionReport', blank],
+  ['startingPrice', noAmount],
+  ['estimateLow', noAmount],
+  ['estimateHigh', noAmount],
+  ['closesAt', noTime],
+] as const;
+
 function lotProblems(lot: CatalogueLot, auction: ManagedAuction) {
   const ref = { id: lot.id, lotNumber: lot.lotNumber, title: lot.title };
   const problems: PublicationProblem[] = [];
+  const missing = (field: string) =>
+    problems.push({ code: 'LOT_INFO_MISSING', field, lot: ref });
   if (lot.status !== 'ready')
     problems.push({ code: 'LOT_NOT_READY', lot: ref });
-  if (!lot.conditionReport.trim())
-    problems.push({
-      code: 'LOT_INFO_MISSING',
-      field: 'conditionReport',
-      lot: ref,
-    });
-  if (lot.photos.length === 0)
-    problems.push({ code: 'LOT_INFO_MISSING', field: 'photos', lot: ref });
-  if (!within(auction, Date.parse(lot.closesAt)))
+  for (const [field, isMissing] of requiredLotInfo)
+    if (isMissing(lot[field])) missing(field);
+  if (!lot.photos?.length) missing('photos');
+  if (!noTime(lot.closesAt) && !within(auction, Date.parse(lot.closesAt)))
     problems.push({ code: 'LOT_CLOSING_TIME_OUTSIDE_AUCTION', lot: ref });
+  return problems;
+}
+function auctionProblems(auction: ManagedAuction) {
+  const problems: PublicationProblem[] = [];
+  for (const field of ['title', 'description'] as const)
+    if (blank(auction[field]))
+      problems.push({ code: 'AUCTION_INFO_MISSING', field });
+  for (const field of ['startsAt', 'endsAt'] as const)
+    if (noTime(auction[field]))
+      problems.push({ code: 'AUCTION_INFO_MISSING', field });
   return problems;
 }
 function publicationProblems(ctx: DemoContext, auction: ManagedAuction) {
   const lots = lotsOf(ctx, auction.id);
   const problems: PublicationProblem[] = [];
   if (!ctx.state.terms[auction.id]) problems.push({ code: 'TERMS_MISSING' });
-  for (const field of ['title', 'description'] as const)
-    if (!auction[field].trim())
-      problems.push({ code: 'AUCTION_INFO_MISSING', field });
+  problems.push(...auctionProblems(auction));
   if (Date.parse(auction.endsAt) <= ctx.now)
     problems.push({ code: 'AUCTION_ENDED' });
   if (lots.length === 0) problems.push({ code: 'NO_LOTS' });

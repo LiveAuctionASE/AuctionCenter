@@ -211,7 +211,12 @@ test('a failed save keeps the entered values and blocks double submission', asyn
 test('published auctions cannot be edited through the draft form', async ({
   page,
 }) => {
-  const published = { ...managedAuction, status: 'published' as const };
+  // The backend sends the lifecycle, so the status does not depend on today.
+  const published = {
+    ...managedAuction,
+    status: 'published' as const,
+    lifecycle: 'published' as const,
+  };
   await mockApi(page, draftsApi([published]));
   await page.goto('/management/auctions/a1');
   await expect(status(page)).toHaveText('Published');

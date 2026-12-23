@@ -256,7 +256,7 @@ function managementHandler() {
       return { json: terms };
     }
     if (path.endsWith('/publish')) {
-      auction = { ...auction, status: 'published' };
+      auction = { ...auction, status: 'published', lifecycle: 'published' };
       return { json: auction };
     }
     if (path.endsWith('/publication-check'))

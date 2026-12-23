@@ -100,6 +100,72 @@ it('publishes the auction and its lots once nothing is missing', async () => {
   ).toMatchObject({ status: 409, code: 'ALREADY_PUBLISHED' });
 });
 
+// Terms are saved and the draft lot is ready with a photo, so the auction
+// could be published apart from the change made by each test.
+async function completeExceptFor(change: (state: DemoState) => void) {
+  await client.put('/management/auctions/a3/terms', { text: 'Terms.' });
+  edit((state) => {
+    const lot = state.lots.find((item) => item.id === 'l8')!;
+    lot.status = 'ready';
+    lot.photos = [{ id: 'p1', url: 'data:image/png;base64,' }];
+    change(state);
+  });
+}
+async function expectRefused(problems: unknown[]) {
+  expect(await check()).toEqual({ ready: false, problems });
+  expect(
+    await failure(client.post('/management/auctions/a3/publish')),
+  ).toMatchObject({ status: 409, code: 'PUBLICATION_BLOCKED', problems });
+  expect((await draft()).status).toBe('draft');
+}
+
+it.each([
+  ['title', ''],
+  ['description', '  '],
+  ['conditionReport', ''],
+  ['startingPrice', 0],
+  ['estimateLow', 0],
+  ['estimateHigh', -10],
+  ['closesAt', 'not a time'],
+  ['photos', []],
+] as const)(
+  'a ready lot without its %s cannot be published',
+  async (field, value) => {
+    await completeExceptFor((state) => {
+      Object.assign(
+        state.lots.find((item) => item.id === 'l8')!,
+        {
+          [field]: value,
+        },
+      );
+    });
+    const lot = field === 'title' ? { ...chair, title: '' } : chair;
+    await expectRefused([{ code: 'LOT_INFO_MISSING', field, lot }]);
+  },
+);
+
+it('an auction without its title, description or times cannot be published', async () => {
+  await completeExceptFor((state) => {
+    Object.assign(
+      state.auctions.find((auction) => auction.id === 'a3')!,
+      {
+        title: ' ',
+        description: '',
+        startsAt: '',
+        endsAt: 'soon',
+      },
+    );
+  });
+  const problems = ['title', 'description', 'startsAt', 'endsAt'].map(
+    (field) => ({ code: 'AUCTION_INFO_MISSING', field }),
+  );
+  // Without the auction times, no lot closing time fits them either.
+  await expectRefused([
+    ...problems,
+    { code: 'LOT_CLOSING_TIME_OUTSIDE_AUCTION', lot: chair },
+  ]);
+});
+
 it('sets staggered closing times in lot-number order and reports later changes', async () => {
   edit((state) => {
     const lot = state.lots.find((item) => item.id === 'l8')!;

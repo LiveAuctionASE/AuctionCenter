@@ -42,19 +42,32 @@ export function ManageAuctionPage() {
   const { auctionId = '' } = useParams();
   const result = useAsyncData(auctionId, loadManagement);
   const [notice, setNotice] = useState<string>();
+  const [outdated, setOutdated] = useState(false);
   const data = result.data;
-  // Saving or publishing reloads everything, so the status, schedule and
-  // publication checks shown are the backend's current ones.
-  const reload = (message?: string) => {
+  // Saving, publishing or checking again loads everything again, so the
+  // status, schedule and publication checks are the backend's current ones.
+  // The forms stay on the page, so entries that were not saved are kept.
+  async function refresh(message?: string) {
     setNotice(message);
-    result.retry();
-  };
+    const loaded = await result.refresh();
+    setOutdated(!loaded);
+    return loaded;
+  }
   return (
     <>
       <Link to="/management">Back to management</Link>
       <PageHeading>{data?.auction?.title ?? 'Manage auction'}</PageHeading>
       <PageNotice />
       {notice && <Alert tone="success" title={notice} />}
+      {outdated && (
+        <Alert
+          tone="error"
+          title="This page could not be updated"
+          onRetry={() => void refresh(notice)}
+        >
+          It may not show the latest changes.
+        </Alert>
+      )}
       <DataState
         loading={result.isLoading}
         error={result.error}
@@ -67,23 +80,21 @@ export function ManageAuctionPage() {
             <TermsSection
               auction={data.auction}
               terms={data.terms}
-              onSaved={() => reload('Auction terms saved.')}
+              onSaved={() => refresh()}
             />
             <ClosingScheduleSection
               auction={data.auction}
               lots={data.lots}
-              onSaved={() =>
-                reload('Closing schedule saved. The lot closing times changed.')
-              }
+              onSaved={() => refresh()}
             />
             {data.check && (
               <PublicationSection
                 auctionId={auctionId}
                 check={data.check}
                 onPublished={() =>
-                  reload('Auction published. It and its lots are now public.')
+                  refresh('Auction published. It and its lots are now public.')
                 }
-                onCheckAgain={() => reload()}
+                onCheckAgain={() => refresh()}
               />
             )}
             <Section title="Bidder registrations">
@@ -128,7 +139,7 @@ function TermsSection({
 }: {
   auction: ManagedAuction;
   terms: AuctionTerms | null;
-  onSaved: () => void;
+  onSaved: () => Promise<unknown>;
 }) {
   return (
     <Section title="Auction terms">
@@ -136,10 +147,11 @@ function TermsSection({
         <ActionForm
           label="Auction terms"
           submitLabel="Save terms"
+          successMessage="Auction terms saved."
           validate={(form) => ({ text: requiredValue(form, 'text') })}
           action={async (form) => {
             await saveTerms(auction.id, textValue(form, 'text'));
-            onSaved();
+            await onSaved();
           }}
         >
           {(errors) => (

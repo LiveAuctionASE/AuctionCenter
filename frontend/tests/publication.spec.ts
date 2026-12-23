@@ -304,6 +304,77 @@ test('refused and failed publications show errors and never claim success', asyn
   await expect(page.getByText('Auction published.')).toHaveCount(0);
 });
 
+test('checking again and saving keep entries that were not saved yet', async ({
+  page,
+}) => {
+  let check: PublicationCheck = {
+    ready: false,
+    problems: [{ code: 'TERMS_MISSING' }],
+  };
+  let checkFails = false;
+  const api = managementApi({ check: () => check });
+  const requests = await mockApi(page, (request) =>
+    checkFails && request.path.endsWith('/publication-check')
+      ? { status: 503, json: {} }
+      : api(request),
+  );
+  await page.goto('/management/auctions/a1');
+  const terms = page
+    .getByRole('form', { name: 'Auction terms' })
+    .getByLabel('Terms');
+  const first = scheduleForm(page).getByLabel(
+    'First lot closes at (your local time)',
+  );
+  await fillSchedule(page, '2027-01-15T18:00', '10');
+  await terms.fill('Revised terms.');
+
+  check = {
+    ready: false,
+    problems: [{ code: 'AUCTION_INFO_MISSING', field: 'description' }],
+  };
+  await page.getByRole('button', { name: 'Check again' }).click();
+  await expect(page.getByText('Add the auction description.')).toBeVisible();
+  await expect(page.getByText('Add the auction terms.')).toHaveCount(0);
+  await expect(first).toHaveValue('2027-01-15T18:00');
+  await expect(
+    scheduleForm(page).getByLabel('Minutes between lots'),
+  ).toHaveValue('10');
+  await expect(terms).toHaveValue('Revised terms.');
+  await expect(page.getByText('Checked again.')).toBeVisible();
+
+  // Saving one form keeps what was typed in the other.
+  await page.getByRole('button', { name: 'Save terms' }).click();
+  await expect(page.getByText('Auction terms saved.')).toBeVisible();
+  await expect(first).toHaveValue('2027-01-15T18:00');
+  await terms.fill('Newer terms.');
+  await page.getByRole('button', { name: 'Save closing schedule' }).click();
+  await expect(
+    page.getByText('Closing schedule saved. The lot closing times changed.'),
+  ).toBeVisible();
+  await expect(terms).toHaveValue('Newer terms.');
+  expect(
+    requests
+      .filter(
+        (entry) => entry.method === 'PUT' && entry.path.endsWith('/terms'),
+      )
+      .map((entry) => entry.body),
+  ).toEqual([{ text: 'Revised terms.' }]);
+
+  // If the page cannot be loaded again, it says so and keeps the entries.
+  checkFails = true;
+  await page.getByRole('button', { name: 'Check again' }).click();
+  const outdated = page
+    .getByRole('alert')
+    .filter({ hasText: 'This page could not be updated' });
+  await expect(outdated).toBeVisible();
+  await expect(page.getByText('Checked again.')).toHaveCount(0);
+  await expect(terms).toHaveValue('Newer terms.');
+  checkFails = false;
+  await outdated.getByRole('button', { name: 'Try again' }).click();
+  await expect(outdated).toHaveCount(0);
+  await expect(terms).toHaveValue('Newer terms.');
+});
+
 test('the management list shows the lifecycle state the backend sends', async ({
   page,
 }) => {

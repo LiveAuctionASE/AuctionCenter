@@ -22,7 +22,7 @@ import { ActionForm } from './ActionForm';
 type Props = {
   auction: ManagedAuction;
   lots: ManagedLot[];
-  onSaved: () => void;
+  onSaved: () => Promise<unknown>;
 };
 // Staggered closing: managers choose when the first lot closes and how many
 // minutes apart the next ones close. Published auctions show the saved times.
@@ -57,12 +57,13 @@ function ScheduleForm({ auction, lots, onSaved }: Props) {
     <ActionForm
       label="Closing schedule"
       submitLabel="Save closing schedule"
+      successMessage="Closing schedule saved. The lot closing times changed."
       validate={() => scheduleErrors(fields, auction, lots)}
       action={async (data) => {
         try {
           await saveClosingSchedule(auction.id, scheduleInput(fields, auction));
           clear();
-          onSaved();
+          await onSaved();
         } catch (error) {
           keepIfSessionEnded(error, data);
           throw error;

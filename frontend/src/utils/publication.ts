@@ -9,8 +9,8 @@ const fieldNames: Record<string, string> = {
   conditionReport: 'condition report',
   photos: 'photo',
   startingPrice: 'starting price',
-  estimateLow: 'estimate',
-  estimateHigh: 'estimate',
+  estimateLow: 'lower estimate',
+  estimateHigh: 'upper estimate',
   closesAt: 'closing time',
 };
 const messages: Record<string, (lot: string, field: string) => string> = {
@@ -29,8 +29,10 @@ const messages: Record<string, (lot: string, field: string) => string> = {
 
 // A sentence for one problem the backend found before publication.
 export function problemMessage(problem: PublicationProblem) {
+  // A lot whose title is missing is named by its number only.
+  const title = (problem.lot?.title ?? '').trim();
   const lot = problem.lot
-    ? `Lot ${problem.lot.lotNumber} (${problem.lot.title})`
+    ? `Lot ${problem.lot.lotNumber}${title ? ` (${title})` : ''}`
     : 'A lot';
   const field =
     fieldNames[problem.field ?? ''] ?? problem.field ?? 'required information';
