@@ -6,10 +6,10 @@ from fastapi.testclient import TestClient
 import main
 from database import get_connection
 
-client = TestClient(main.app)
 
-
-def test_upload_saves_metadata(tmp_path, monkeypatch, media_cleanup):
+def test_upload_saves_metadata(
+    tmp_path, monkeypatch, media_cleanup, create_image_bytes
+):
     user_id = uuid4()
 
     monkeypatch.setattr(main, "STORAGE_DIR", tmp_path)
@@ -23,13 +23,14 @@ def test_upload_saves_metadata(tmp_path, monkeypatch, media_cleanup):
 
     monkeypatch.setattr(main, "persist_metadata", persist_and_register)
 
-    content = b"Hello LiveBid"
+    content = create_image_bytes("PNG")
 
-    response = client.post(
-        "/api/media/upload",
-        headers={"Authorization": "Bearer test-token"},
-        files={"file": ("sample.txt", content, "text/plain")},
-    )
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/api/media/upload",
+            headers={"Authorization": "Bearer test-token"},
+            files={"file": ("sample.png", content, "image/png")},
+        )
 
     assert response.status_code == 201, "File upload failed"
 
@@ -52,9 +53,9 @@ def test_upload_saves_metadata(tmp_path, monkeypatch, media_cleanup):
             assert row is not None, "Uploaded file metadata was not saved"
 
             assert tuple(row) == (
-                "sample.txt",
+                "sample.png",
                 str(file_id),
-                "text/plain",
+                "image/png",
                 len(content),
                 "active",
                 user_id,

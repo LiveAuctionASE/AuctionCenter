@@ -1,13 +1,18 @@
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 
 import main
 
-client = TestClient(main.app)
+
+@pytest.fixture
+def client():
+    with TestClient(main.app) as test_client:
+        yield test_client
 
 
-def test_retrieve_file(tmp_path, monkeypatch):
+def test_retrieve_file(tmp_path, monkeypatch, client):
     file_id = uuid4()
     content = b"Hello LiveBid"
 
@@ -36,9 +41,11 @@ def test_retrieve_file(tmp_path, monkeypatch):
     )
 
 
-def test_upload_then_retrieve_file(tmp_path, monkeypatch, media_cleanup):
+def test_upload_then_retrieve_file(
+    tmp_path, monkeypatch, media_cleanup, create_image_bytes, client
+):
     user_id = uuid4()
-    content = b"Hello LiveBid"
+    content = create_image_bytes("PNG")
 
     monkeypatch.setattr(main, "STORAGE_DIR", tmp_path)
     monkeypatch.setattr(main, "get_user_id", lambda authorization: user_id)
@@ -54,7 +61,7 @@ def test_upload_then_retrieve_file(tmp_path, monkeypatch, media_cleanup):
     upload_response = client.post(
         "/api/media/upload",
         headers={"Authorization": "Bearer test-token"},
-        files={"file": ("sample.txt", content, "text/plain")},
+        files={"file": ("sample.png", content, "image/png")},
     )
 
     assert upload_response.status_code == 201, "File upload failed"
@@ -67,19 +74,19 @@ def test_upload_then_retrieve_file(tmp_path, monkeypatch, media_cleanup):
     assert response.content == content, "Retrieved file content is incorrect"
 
 
-def test_retrieve_unknown_file_returns_404(migrated_database):
+def test_retrieve_unknown_file_returns_404(migrated_database, client):
     response = client.get(f"/api/media/{uuid4()}")
 
     assert response.status_code == 404, "Unknown file ID must return HTTP 404"
 
 
-def test_retrieve_invalid_id_returns_422():
+def test_retrieve_invalid_id_returns_422(client):
     response = client.get("/api/media/invalid-id")
 
     assert response.status_code == 422, "Invalid file ID must return HTTP 422"
 
 
-def test_retrieve_missing_file_returns_404(tmp_path, monkeypatch):
+def test_retrieve_missing_file_returns_404(tmp_path, monkeypatch, client):
     file_id = uuid4()
 
     monkeypatch.setattr(main, "STORAGE_DIR", tmp_path)

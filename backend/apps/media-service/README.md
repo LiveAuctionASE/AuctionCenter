@@ -6,7 +6,7 @@ file uploads, local file storage, file metadata, and retrieval.
 ## Current Status
 
 FastAPI service with a health check endpoint, file upload,
-local file storage, PostgreSQL metadata persistence,
+file validation, local file storage, PostgreSQL metadata persistence,
 and file retrieval by ID.
 
 Automated tests are integrated into the backend CI pipeline.
@@ -124,6 +124,14 @@ and container smoke tests.
 Endpoint: `POST /api/media/upload`
 
 - Accepts files using multipart/form-data.
+- Accepts JPEG, PNG, and WebP images only.
+- Enforces a maximum file size of 5 MB (5,242,880 bytes).
+- Validates the actual image format and content using Pillow.
+- Rejects unsupported or mismatched image formats with HTTP 415.
+- Rejects oversized files with HTTP 413.
+- Rejects invalid or corrupted images with HTTP 422.
+- Preserves the original image content.
+- Does not persist rejected files or their metadata.
 - Stores files locally in the `storage/` directory.
 - Generates a unique UUID for each uploaded file.
 - Stores file metadata in PostgreSQL.
@@ -161,6 +169,7 @@ independent modules:
 
 - `main.py`: API endpoints and dependency configuration.
 - `media_service.py`: File upload and retrieval workflows and business logic.
+- `media_validation.py`: File size, image format, and content validation.
 - `media_repository.py`: Database operations for file metadata.
 - `database.py`: PostgreSQL connection management.
 - `migrate.py`: Database migration execution.
@@ -188,6 +197,9 @@ Automated tests cover:
 - File retrieval and response headers.
 - Upload and retrieval integration.
 - Invalid file IDs and missing files.
+- Supported image formats and original content preservation.
+- File size boundaries, invalid images, and mismatched image formats.
+- Rejection of invalid uploads without file or metadata persistence.
 
 ## Continuous Integration
 
@@ -202,7 +214,3 @@ the versioned Media Service image.
 ## API Documentation
 
 http://localhost:3002/docs
-
-## Current Limitations
-
-- File type and size validation are not implemented yet.

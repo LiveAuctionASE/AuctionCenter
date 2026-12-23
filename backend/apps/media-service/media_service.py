@@ -1,6 +1,8 @@
 from shutil import copyfileobj
 from uuid import uuid4
 
+from media_validation import validate_image
+
 
 def upload_file(
     stream,
@@ -10,6 +12,8 @@ def upload_file(
     persist_metadata,
     created_by,
 ):
+    validate_image(stream, content_type)
+
     storage_dir.mkdir(parents=True, exist_ok=True)
 
     file_id = uuid4()
