@@ -4,6 +4,13 @@ import { sampleLots } from '../src/services/sampleData';
 // Sample data times are UTC; check them as shown in Vienna.
 test.use({ timezoneId: 'Europe/Vienna' });
 
+// The sample auctions run in January 2027. Each test starts before they
+// open, so the statuses do not depend on the real date. A test can set
+// another time to check the other statuses.
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-01-10T12:00:00Z'));
+});
+
 // The value shown next to a label in a details list.
 const fact = (page: Page, label: string) =>
   page.locator(`dt:text-is("${label}") + dd`).first();
@@ -83,7 +90,8 @@ test('the status follows the auction times and the lot closing time', async ({
   page,
 }) => {
   // The auction runs from 18:00 to 21:00; the scooter closes at 20:00 and
-  // the motorcycle at 20:10 (Vienna time).
+  // the motorcycle at 20:10 (Vienna time). These times replace the one set
+  // before each test.
   await page.clock.setFixedTime(new Date('2027-01-15T18:30:00Z'));
   await page.goto('/auctions/a1');
   await expect(fact(page, 'Status')).toHaveText('Open for bidding');
