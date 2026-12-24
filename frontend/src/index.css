@@ -1280,17 +1280,6 @@ textarea.input {
   font-weight: 400;
   white-space: nowrap;
 }
-.private-note {
-  display: flex;
-  align-items: start;
-  gap: var(--space-sm);
-  margin: 0;
-  padding: 0.75rem;
-  color: var(--color-muted);
-  font-size: 0.8125rem;
-  background: var(--color-background);
-  border-radius: var(--radius);
-}
 .upload-area {
   position: relative;
   display: grid;

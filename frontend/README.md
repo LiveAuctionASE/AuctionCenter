@@ -152,9 +152,11 @@ for long forms; both actions remain disabled while a submission is pending.
 The catalogue uses accessible `TabList` / `TabPanel` components for its form and
 lots views. The selected tab is kept in the address (`?tab=lots`); editing keeps
 `?lot=…`. Hidden panels stay mounted so switching tabs preserves unsaved fields
-and uploaded photos. Saving refreshes the list and opens the Lots tab. Cancelling
-an edit resets the form; Cancel on a new lot returns to the list and keeps its
-entries. The full-width form uses numbered `FieldGroup` sections, paired fields,
+and uploaded photos. On a new lot, **Back to lots** switches to the Lots tab
+without saving. Return to **Create lot** to resume with the same entries and
+photos. **Cancel editing** discards changes to an existing lot and opens a
+blank form. Saving refreshes the list and opens the Lots tab.
+The full-width form uses numbered `FieldGroup` sections, paired fields,
 `FileUploadField` for selection or drag and drop, and sticky actions. The Lots tab
 uses `SummaryStat`, status filtering, and a responsive grid of image cards.
 `LotStatusBadge` preserves separate Draft, Ready for publication, and Published

@@ -41,6 +41,7 @@ function MoneyField({
       name={name}
       label={label}
       hint={hint}
+      hintPosition="after"
       type="number"
       min="0.01"
       step="0.01"
@@ -162,7 +163,7 @@ export function LotEditor({
         secondaryAction={
           onCancel ? (
             <Button variant="secondary" onClick={onCancel}>
-              {lot ? 'Cancel editing' : 'Cancel'}
+              {lot ? 'Cancel editing' : 'Back to lots'}
             </Button>
           ) : undefined
         }
@@ -267,6 +268,7 @@ export function LotEditor({
                 <MoneyField
                   name="reservePrice"
                   label="Reserve price (€, optional)"
+                  hint="Hidden from bidders. The lot is not sold below this price."
                   value={values.reservePrice}
                   error={errors.reservePrice}
                   required={false}
@@ -284,10 +286,6 @@ export function LotEditor({
                   error={errors.estimateHigh}
                 />
               </div>
-              <p className="private-note">
-                <Icon name="lock" />
-                Hidden from bidders. The lot is not sold below this price.
-              </p>
             </FieldGroup>
             <PhotoManager state={photos} error={errors.photos} />
             <FieldGroup

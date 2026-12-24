@@ -60,11 +60,12 @@ test('cataloguers create a lot with estimates, a hidden reserve and ordered phot
   await page.goto('/catalogue');
   const form = page.getByRole('form', { name: 'Create lot', exact: true });
   await fillLot(form, { reservePrice: '180' });
+  const reserveHint =
+    'Hidden from bidders. The lot is not sold below this price.';
+  await expect(form.getByText(reserveHint)).toBeVisible();
   await expect(
-    form.getByText(
-      'Hidden from bidders. The lot is not sold below this price.',
-    ),
-  ).toBeVisible();
+    form.getByLabel('Reserve price (€, optional)'),
+  ).toHaveAccessibleDescription(reserveHint);
   await form
     .getByLabel('Add photos')
     .setInputFiles([

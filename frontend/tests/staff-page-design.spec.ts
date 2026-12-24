@@ -38,10 +38,10 @@ test('tabs support keyboard navigation, browser history and reload', async ({
   await expect(lots).toBeFocused();
 });
 
-test('switching tabs keeps new lot entries and uploaded photos', async ({
+test('Back to lots and the Lots tab keep new lot entries and photos without saving', async ({
   page,
 }) => {
-  await mockApi(page, catalogueApi([]));
+  const requests = await mockApi(page, catalogueApi([]));
   await mockPhotoUploads(page);
   await page.goto('/catalogue');
   const form = page.getByRole('form', { name: 'Create lot', exact: true });
@@ -53,18 +53,30 @@ test('switching tabs keeps new lot entries and uploaded photos', async ({
   await expect(
     form.getByRole('img', { name: 'Preview of photo 1' }),
   ).toBeVisible();
-  await page.getByRole('tab', { name: /^Lots/ }).click();
-  await expect(form).toBeHidden();
-  await page.getByRole('tab', { name: 'Create lot', exact: true }).click();
-  await expect(form.getByLabel('Title', { exact: true })).toHaveValue(
-    'Unfinished watch',
-  );
-  await expect(form.getByLabel('Description')).toHaveValue(
-    'Still preparing this description.',
-  );
-  await expect(
-    form.getByRole('img', { name: 'Preview of photo 1' }),
-  ).toBeVisible();
+  const lots = page.getByRole('tab', { name: /^Lots/ });
+  for (const action of [
+    form.getByRole('button', { name: 'Back to lots' }),
+    lots,
+  ]) {
+    await action.click();
+    await expect(lots).toHaveAttribute('aria-selected', 'true');
+    await expect(form).toBeHidden();
+    await page.getByRole('tab', { name: 'Create lot', exact: true }).click();
+    await expect(form.getByLabel('Title', { exact: true })).toHaveValue(
+      'Unfinished watch',
+    );
+    await expect(form.getByLabel('Description')).toHaveValue(
+      'Still preparing this description.',
+    );
+    await expect(
+      form.getByRole('img', { name: 'Preview of photo 1' }),
+    ).toBeVisible();
+  }
+  expect(
+    requests.filter(
+      ({ method, path }) => method === 'POST' && path === '/catalogue/lots',
+    ),
+  ).toHaveLength(0);
 });
 
 test('status filters retain draft and ready edit actions, and published cards only link to their public view', async ({
