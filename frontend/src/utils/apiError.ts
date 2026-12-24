@@ -15,6 +15,8 @@ export function apiErrorMessage(error: unknown) {
       'Another lot in this auction already uses this lot number.',
     CLOSING_TIME_OUTSIDE_AUCTION:
       'The closing time must be within the auction schedule.',
+    PUBLICATION_BLOCKED:
+      'The auction is not ready to publish. Fix the problems listed below.',
     UNSUPPORTED_FILE_TYPE: 'Use a JPEG, PNG or WebP image.',
     FILE_TOO_LARGE: 'The photo is larger than 5 MB.',
   };
