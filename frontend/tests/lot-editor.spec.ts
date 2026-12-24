@@ -182,7 +182,7 @@ test('the lot editor checks required fields, money, estimates, lot numbers and t
   ).toBeVisible();
   await expect(
     error(
-      'Choose a closing time between 15 Jan 2027, 11:00 and 15 Jan 2027, 21:00.',
+      'Choose a closing time between 15 Jan 2027, 11:00 CET and 15 Jan 2027, 21:00 CET.',
     ),
   ).toBeVisible();
 

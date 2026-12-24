@@ -104,7 +104,7 @@ Shared Git ignore rules live in the repository root `.gitignore`.
 | `/`                                    | Home                                                             |
 | `/auctions`                            | List of auctions                                                 |
 | `/auctions/:auctionId`                 | Auction details and its lots                                     |
-| `/auctions/:auctionId/lots/:lotId`     | Lot details: image, description, price, closing                  |
+| `/auctions/:auctionId/lots/:lotId`     | Lot details: photo gallery, condition report, estimate, closing  |
 | `/lots`                                | Search public lots by text, auction and starting price, sorted   |
 | `/login`                               | Login                                                            |
 | `/register`                            | Register a new account                                           |
@@ -171,6 +171,8 @@ Keep primitives in `atoms/` (`Button`, `Input`, `Select`, `TextArea`), labelled 
 ## Auctions and lots
 
 Public auction/lot requests use the real API by default. A 404 resolves to a not-found page; other failures show a retry action. To preview the existing fixtures without the backend, explicitly set `VITE_USE_SAMPLE_AUCTIONS=true` in `.env.local`; this only works in development. It does not simulate authentication or staff operations. Keep it false when checking backend integration so IDs and registration state refer to real auctions.
+
+**Auction and lot pages** show public information only. An auction page shows its description, start and end times, a status (Upcoming, Open for bidding, Ended), the terms and its lots. A lot page shows the lot number, description, condition report, estimate range, starting price, closing time and a status, with a link back to its auction. Its gallery starts on the main photo; the thumbnails below choose another photo with a click or the keyboard (Tab, then Enter or Space). A lot without photos shows the placeholder image. The status is worked out from the times in `utils/lifecycle.ts`; live prices and countdowns belong to the bidding feature. Times are shown in the visitor's time zone with its name (for example `15 Jan 2027, 18:00 CET`) and prices in EUR. The pages never show a reserve price, even if a response contained one. The sample data includes photos (simple drawings in `public/images/samples`) for the scooter and the pocket watch.
 
 **Search lots** (`/lots`) searches the titles and descriptions of all public lots, filters by auction and starting-price range, and sorts by closing time, starting price or title. Every choice is kept in the address (for example `/lots?search=watch&maxPrice=1500&sort=price-desc`), so reloading, sharing the link and Back/Forward show the same search. Only non-default values appear in the address. Price ranges are checked before searching. If the auction list cannot load, the page shows an error with **Try again**, and search still works across all auctions. The page always calls `GET /lots` (also with `VITE_USE_SAMPLE_AUCTIONS=true`); demo mode answers it. Rules are in `utils/catalogSearch.ts`; the demo's matching and sorting, which the backend should copy, is in `demo/catalogSearch.ts`.
 
