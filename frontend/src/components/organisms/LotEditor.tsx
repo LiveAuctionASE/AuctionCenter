@@ -13,7 +13,7 @@ import { lotErrors, lotInput } from '../../utils/lotForm';
 import { TextField } from '../molecules/TextField';
 import { TextAreaField } from '../molecules/TextAreaField';
 import { SelectField } from '../molecules/SelectField';
-import { Alert } from '../molecules/Alert';
+import { KeptEntriesNotice } from '../molecules/KeptEntriesNotice';
 import { FieldGroup } from '../molecules/FieldGroup';
 import { Section } from '../molecules/Section';
 import { LotStatusBadge } from '../molecules/LotStatusBadge';
@@ -182,14 +182,7 @@ export function LotEditor({
       >
         {(errors) => (
           <>
-            {draft && (
-              <Alert tone="success" title="Your entries were kept">
-                <p>
-                  Your session ended before they were saved. Check them and save
-                  again.
-                </p>
-              </Alert>
-            )}
+            {draft && <KeptEntriesNotice />}
             <FieldGroup
               title="Lot details"
               icon="file"

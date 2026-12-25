@@ -378,13 +378,17 @@ for (const width of [320, 375, 1280]) {
       name: longTitle,
       email: `${'long'.repeat(20)}@example.com`,
     };
-    const auctions = ['draft', 'published', 'closed'].map((status, index) => ({
-      ...managedAuction,
-      id: `a${index + 1}`,
-      title: `${longTitle} ${index + 1}`,
-      description: longDescription,
-      status,
-    }));
+    // The backend sends the lifecycle, so the status does not depend on today.
+    const auctions = (['draft', 'published', 'closed'] as const).map(
+      (status, index) => ({
+        ...managedAuction,
+        id: `a${index + 1}`,
+        title: `${longTitle} ${index + 1}`,
+        description: longDescription,
+        status,
+        lifecycle: status,
+      }),
+    );
     const lots = ['draft', 'ready', 'published'].map((status, index) => ({
       ...draftLot,
       id: `lot-${index + 1}`,

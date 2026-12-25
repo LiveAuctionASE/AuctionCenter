@@ -33,10 +33,25 @@ export function useAsyncData<T>(
 
   const isCurrent = result?.requestId === requestId;
 
+  // Loads again while the current data stays on screen, so forms on the page
+  // keep what was typed. Resolves to false, and keeps the data, if it fails.
+  async function refresh() {
+    try {
+      const data = await load(key);
+      setResult((current) =>
+        current?.requestId === requestId ? { requestId, data } : current,
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   return {
     data: isCurrent ? result.data : undefined,
     error: isCurrent ? result.error : undefined,
     isLoading: !isCurrent,
     retry: () => setAttempt((count) => count + 1),
+    refresh,
   };
 }
