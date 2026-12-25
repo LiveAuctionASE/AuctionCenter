@@ -1,14 +1,20 @@
 import type { ReactNode } from 'react';
-// A short lifecycle label, such as "Open for bidding". The text says it all;
-// the colour only repeats it.
+import type { AuctionPhase, LotPhase } from '../../utils/lifecycle';
+
 export function StatusBadge({
-  tone,
+  tone = 'neutral',
   children,
+  dot = false,
 }: {
-  tone: string;
+  tone?: 'neutral' | 'success' | 'info' | 'warning' | AuctionPhase | LotPhase;
+  dot?: boolean;
   children: ReactNode;
 }) {
   return (
-    <span className={`status-badge status-badge-${tone}`}>{children}</span>
+    <span
+      className={`status-badge status-badge-${tone}${dot ? ' status-badge-dot' : ''}`}
+    >
+      {children}
+    </span>
   );
 }

@@ -2,7 +2,11 @@
 set -euo pipefail
 
 base_url="http://127.0.0.1:${FRONTEND_PORT:-8080}"
-curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-connrefused "$base_url/healthz"
+
+curl --fail --silent --show-error \
+  --connect-timeout 2 --max-time 3 \
+  --retry 20 --retry-delay 1 --retry-max-time 30 --retry-all-errors \
+  --output /dev/null "$base_url/healthz"
 
 home_html=$(curl --fail --silent --show-error "$base_url/")
 [[ "$home_html" == *'id="root"'* ]]
