@@ -199,7 +199,10 @@ test('website cataloguing and publication use the same persistent demo data', as
   await page.goto('/');
   await switchAccount(page, 'cataloguer');
   await page.goto('/catalogue');
-  await page.getByRole('button', { name: 'Edit Draft lounge chair' }).click();
+  await page.getByRole('tab', { name: /^Lots/ }).click();
+  await page
+    .getByRole('button', { name: 'Edit lot Draft lounge chair' })
+    .click();
   const edit = page.getByRole('form', { name: 'Edit lot', exact: true });
   await edit.getByLabel('Title', { exact: true }).fill('Prepared lounge chair');
   await edit.getByLabel('Reserve price (€, optional)').fill('3333');
@@ -262,7 +265,10 @@ test('managers save a staggered closing schedule and see what blocks publication
   await switchAccount(page, 'auction-manager');
   await page.goto('/management');
   const card = (title: string) =>
-    page.getByRole('article').filter({ hasText: title }).locator(status);
+    page
+      .getByRole('article')
+      .filter({ hasText: title })
+      .locator('.status-badge');
   await expect(card('Classic vehicles')).toHaveText('Open');
   await expect(card('Design furniture')).toHaveText('Draft');
 

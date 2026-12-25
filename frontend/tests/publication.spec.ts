@@ -394,9 +394,13 @@ test('the management list shows the lifecycle state the backend sends', async ({
       };
   });
   await page.goto('/management');
-  await expect(
-    page.getByRole('article').locator('dt:text-is("Status") + dd'),
-  ).toHaveText(['Draft', 'Published', 'Open', 'Closing', 'Closed']);
+  await expect(page.getByRole('article').locator('.status-badge')).toHaveText([
+    'Draft',
+    'Published',
+    'Open',
+    'Closing',
+    'Closed',
+  ]);
 });
 
 test('a manager whose role was removed cannot save a schedule or publish', async ({

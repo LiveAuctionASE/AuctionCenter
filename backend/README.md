@@ -275,14 +275,22 @@ Login latency is dominated by scrypt and was not given a separate budget. A mult
 
 ## Docker
 
-Postgres, Mailpit, the users service, and the gateway are in `docker-compose.yml`. Images are tagged `auctioncenter-users-service:${IMAGE_VERSION:-dev}` and `auctioncenter-api-gateway:${IMAGE_VERSION:-dev}`.
+Postgres, Mailpit, the users service, the gateway, and the media
+service are in `docker-compose.yml`. Images are tagged
+`auctioncenter-users-service:${IMAGE_VERSION:-dev}`,
+`auctioncenter-api-gateway:${IMAGE_VERSION:-dev}`, and
+`auctioncenter-media-service:${IMAGE_VERSION:-dev}`.
 
 ```bash
 docker compose build
 docker compose up -d
 ```
 
-Set `IMAGE_VERSION` to tag a build. The gateway waits until the users health check passes. The users service waits until Postgres is ready, then migrates on startup. Postgres data stays in the `postgres_data` volume.
+Set `IMAGE_VERSION` to tag a build. The gateway waits until the
+users health check passes. The users and media services wait
+until Postgres is ready, then migrate on startup. Postgres data
+stays in the `postgres_data` volume. Uploaded media files stay
+in the `media_storage` volume.
 
 ### Local deployment
 
@@ -301,13 +309,17 @@ initializes the application and applies database migrations before bootstrapping
 the administrator account and listening for requests. The gateway waits for the
 users service health check. No manual migration command is required.
 
+The Media Service also waits for PostgreSQL and runs its database migrations
+before starting Uvicorn on port 3002. Existing PostgreSQL installations must
+have the dedicated media service database user and required permissions.
+
 ### Versioned deployment
 
 From the `backend/` directory, using PowerShell:
 
 ```powershell
 $env:IMAGE_VERSION = git rev-parse --short HEAD
-docker compose build api-gateway users-service
+docker compose build api-gateway users-service media-service
 docker compose up -d --no-build --wait
 ```
 
@@ -321,12 +333,12 @@ From the `backend/` directory, with Bash and curl available:
 bash scripts/smoke-container.sh
 ```
 
-The script checks the gateway and users service health endpoints and the users
-service database connection.
+The script checks the gateway, users service, and media service health
+endpoints, as well as the users and media service database connections.
 
 ### Rollback
 
-To deploy a previously built and retained version of both backend images,
+To deploy a previously built and retained version of the backend images,
 use PowerShell:
 
 ```powershell
@@ -334,12 +346,14 @@ $env:IMAGE_VERSION = "previous-commit-tag"
 docker compose up -d --no-build --wait
 ```
 
-Replace `previous-commit-tag` with the actual retained image tag. Both images
-must be available locally and compatible with the current database schema and
-configuration. Database migrations are not automatically rolled back.
+Replace `previous-commit-tag` with the actual retained image tag. All three
+application images must be available locally and compatible with the
+current database schema and configuration. Database migrations are not
+automatically rolled back.
 
 Use `docker compose down` to stop the deployment while retaining named volumes.
-Avoid `docker compose down -v` unless database deletion is intended.
+Avoid `docker compose down -v` unless permanent deletion of database data
+and uploaded media files is intended.
 
 Kubernetes is not used.
 
