@@ -5,12 +5,23 @@ from uuid import UUID
 
 import jwt
 from fastapi import FastAPI, Header, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from jwt.exceptions import InvalidTokenError
 
 from database import get_connection
-from media_repository import get_file_metadata, save_file_metadata
-from media_service import retrieve_file, upload_file
+from media_repository import (
+    get_file_for_deletion,
+    get_file_metadata,
+    mark_file_inactive,
+    save_file_metadata,
+)
+from media_service import (
+    MediaFileNotFoundError,
+    MediaFileOwnershipError,
+    delete_file,
+    retrieve_file,
+    upload_file,
+)
 from media_validation import FileValidationError
 
 app = FastAPI(title="Media Service")
@@ -123,3 +134,34 @@ def download(file_id: UUID):
         filename=metadata["original_filename"],
         media_type=metadata["content_type"],
     )
+
+
+@app.delete("/api/media/{file_id}", status_code=204)
+def delete(
+    file_id: UUID,
+    authorization: str | None = Header(default=None),
+):
+    user_id = get_user_id(authorization)
+
+    try:
+        with closing(get_connection()) as connection:
+            delete_file(
+                file_id=file_id,
+                user_id=user_id,
+                load_file=lambda target_id: get_file_for_deletion(
+                    connection, target_id
+                ),
+                mark_inactive=lambda target_id: mark_file_inactive(
+                    connection, target_id
+                ),
+            )
+
+            connection.commit()
+
+    except MediaFileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    except MediaFileOwnershipError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+    return Response(status_code=204)

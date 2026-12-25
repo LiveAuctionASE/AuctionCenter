@@ -1,13 +1,13 @@
 # Media Service
 
 The Media Service is a Python-based microservice for managing
-file uploads, local file storage, file metadata, and retrieval.
+file uploads, local file storage, file metadata, retrieval, and soft deletion.
 
 ## Current Status
 
 FastAPI service with a health check endpoint, file upload,
 file validation, local file storage, PostgreSQL metadata persistence,
-and file retrieval by ID.
+file retrieval, and soft deletion by ID.
 
 Automated tests are integrated into the backend CI pipeline.
 
@@ -149,7 +149,25 @@ Endpoint: `GET /api/media/{file_id}`
 - Returns the original file content, filename, and content type.
 - Returns HTTP 200 on successful retrieval.
 - Returns HTTP 422 for invalid file IDs.
-- Returns HTTP 404 if the metadata or stored file is missing.
+- Returns HTTP 404 if the file is inactive, or if the metadata or stored file is missing.
+
+## File Deletion
+
+Endpoint: `DELETE /api/media/{file_id}`
+
+- Requires a valid JWT access token.
+- Verifies file ownership using `created_by`.
+- Marks the file as inactive without physically deleting the file or its metadata.
+- Prevents retrieval of inactive files.
+- Returns HTTP 204 on successful deletion.
+- Returns HTTP 401 for unauthenticated requests.
+- Returns HTTP 403 if the authenticated user is not the file owner.
+- Returns HTTP 404 for unknown or inactive file IDs.
+- Returns HTTP 422 for invalid file IDs.
+- Performs ownership validation and status updates within a single database transaction.
+- Role and session validation remain outside the Media Service.
+
+Deletion rules for published lots will be clarified during Auction Service integration.
 
 ## File Metadata
 
@@ -161,6 +179,8 @@ The following metadata is stored in PostgreSQL:
 - Content type
 - File size in bytes
 - Upload timestamp
+- File status (`active` or `inactive`)
+- File owner (`created_by`)
 
 ## Architecture
 
@@ -168,7 +188,7 @@ The Media Service separates responsibilities into
 independent modules:
 
 - `main.py`: API endpoints and dependency configuration.
-- `media_service.py`: File upload and retrieval workflows and business logic.
+- `media_service.py`: File upload, retrieval, deletion, and related business logic.
 - `media_validation.py`: File size, image format, and content validation.
 - `media_repository.py`: Database operations for file metadata.
 - `database.py`: PostgreSQL connection management.
@@ -200,6 +220,7 @@ Automated tests cover:
 - Supported image formats and original content preservation.
 - File size boundaries, invalid images, and mismatched image formats.
 - Rejection of invalid uploads without file or metadata persistence.
+- Soft deletion, file ownership, authentication, and inactive file retrieval.
 
 ## Continuous Integration
 

@@ -51,3 +51,23 @@ def retrieve_file(metadata, storage_dir):
         return None
 
     return file_path
+
+
+class MediaFileNotFoundError(Exception):
+    pass
+
+
+class MediaFileOwnershipError(Exception):
+    pass
+
+
+def delete_file(file_id, user_id, load_file, mark_inactive):
+    metadata = load_file(file_id)
+
+    if metadata is None:
+        raise MediaFileNotFoundError("File not found")
+
+    if metadata["created_by"] != user_id:
+        raise MediaFileOwnershipError("Only the file owner can delete it")
+
+    mark_inactive(file_id)
