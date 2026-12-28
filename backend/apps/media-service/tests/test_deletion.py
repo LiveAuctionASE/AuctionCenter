@@ -2,7 +2,6 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from uuid import uuid4
 
-import jwt
 import pytest
 from fastapi.testclient import TestClient
 
@@ -17,30 +16,6 @@ def client(tmp_path, monkeypatch):
 
     with TestClient(main.app) as test_client:
         yield test_client
-
-
-@pytest.fixture
-def auth_headers(monkeypatch):
-    secret = "test-secret-at-least-32-bytes-long"
-
-    monkeypatch.setenv("JWT_ACCESS_SECRET", secret)
-    monkeypatch.setenv("JWT_ISSUER", "livebid-auth")
-    monkeypatch.setenv("JWT_AUDIENCE", "livebid-api")
-
-    def create_headers(user_id):
-        token = jwt.encode(
-            {
-                "sub": str(user_id),
-                "iss": "livebid-auth",
-                "aud": "livebid-api",
-            },
-            secret,
-            algorithm="HS256",
-        )
-
-        return {"Authorization": f"Bearer {token}"}
-
-    return create_headers
 
 
 @pytest.fixture
