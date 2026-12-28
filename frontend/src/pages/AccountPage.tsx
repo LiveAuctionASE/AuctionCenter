@@ -1,5 +1,5 @@
 import { roleLabels } from '../types/auth';
-import { PageHeading } from '../components/atoms/PageHeading';
+import { PageHeader } from '../components/molecules/PageHeader';
 import { Section } from '../components/molecules/Section';
 import { AccountSummary } from '../components/molecules/AccountSummary';
 import {
@@ -10,21 +10,19 @@ import { useAuth } from '../hooks/useAuth';
 export function AccountPage() {
   const { user } = useAuth();
   return (
-    <div className="account-settings-page">
-      <header className="accounts-page-heading">
-        <PageHeading>My account</PageHeading>
-        <p className="accounts-description">
-          Manage your personal details and keep your account secure.
-        </p>
-      </header>
+    <div className="settings-page">
+      <PageHeader
+        title="My account"
+        description="Manage your personal details and keep your account secure."
+      />
       {user && (
-        <div className="account-overview">
+        <div className="account-overview surface-panel">
           <AccountSummary name={user.name} email={user.email} />
           <div className="account-overview-roles">
             <p>Roles</p>
             <ul className="account-role-badges" aria-label="Account roles">
               {user.roles.map((role) => (
-                <li key={role} className="account-role">
+                <li key={role} className="status-badge status-badge-neutral">
                   {roleLabels[role]}
                 </li>
               ))}

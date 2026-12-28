@@ -51,7 +51,7 @@ export async function seedDemo(now: number): Promise<DemoState> {
     endsAt: new Date(now + (auction.id === 'a3' ? 3 * day : day)).toISOString(),
   }));
   return {
-    version: 2,
+    version: 3,
     accounts: roles.map((role) => ({
       id: `demo-${role}`,
       name: `Demo ${role}`,
@@ -67,12 +67,12 @@ export async function seedDemo(now: number): Promise<DemoState> {
         ...lot,
         status: 'published' as const,
         closesAt: new Date(now + day / 2).toISOString(),
-        conditionReport: 'Good overall condition with light signs of use.',
-        estimateLow: lot.startingPrice,
-        estimateHigh: lot.startingPrice * 2,
+        conditionReport: lot.conditionReport ?? '',
+        estimateLow: lot.estimateLow ?? lot.startingPrice,
+        estimateHigh: lot.estimateHigh ?? lot.startingPrice * 2,
         reservePrice: null,
-        photos: [],
-        mainPhotoId: null,
+        photos: lot.photos ?? [],
+        mainPhotoId: lot.mainPhotoId ?? null,
       })),
       {
         id: 'l8',
@@ -113,8 +113,8 @@ export async function loadDemo(storage: Storage, now: number) {
     const state = JSON.parse(
       storage.getItem(demoStorageKey) ?? 'null',
     ) as DemoState | null;
-    // Older demo data has no lot photos or estimates, so it is reseeded.
-    if (state?.version === 2 && Array.isArray(state.accounts)) return state;
+    // Older demo data lacks the sample lot details and photos, so it is reseeded.
+    if (state?.version === 3 && Array.isArray(state.accounts)) return state;
   } catch {
     /* Reset an invalid demo save. */
   }

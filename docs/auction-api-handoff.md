@@ -35,6 +35,7 @@ type Auction = {
   startsAt: string;
   endsAt: string;
   lotCount: number;
+  status?: "published" | "closed";
 };
 type Lot = {
   id: string;
@@ -42,13 +43,20 @@ type Lot = {
   lotNumber: number;
   title: string;
   description: string;
-  imageUrl?: string;
+  imageUrl?: string; // the main photo
   startingPrice: number;
   closesAt: string;
+  conditionReport?: string;
+  estimateLow?: number;
+  estimateHigh?: number;
+  photos?: { id: string; url: string }[]; // in display order
+  mainPhotoId?: string | null;
 };
 ```
 
-Frontend consumers: `/auctions`, `/auctions/:id`, `/lots/:lotId` and [auctionService.ts](../frontend/src/services/auctionService.ts). Draft auctions/lots must not leak through public reads.
+Frontend consumers: `/auctions`, `/auctions/:id`, `/auctions/:id/lots/:lotId` and [auctionService.ts](../frontend/src/services/auctionService.ts). Draft auctions/lots must not leak through public reads.
+
+**Detail pages (FE-08).** The auction page shows the description, start and end times, a status, the terms (from `GET /auctions/:id/terms`) and the public lots. The lot page shows the lot number, description, condition report, estimate range, starting price, closing time, a status, and a gallery that starts on `mainPhotoId` (or the first photo, or `imageUrl`). The frontend works out the status from the times: an auction is upcoming before `startsAt`, open until `endsAt`, and ended after that or when `status` is `closed`; a lot is closed after its `closesAt` or when its auction has ended. The optional fields may be missing; the page then shows a fallback text or the placeholder image. Never include `reservePrice` in these responses. GET `/lots/:lotId` returning a lot of another auction is shown as not found.
 
 **Lot search** (`GET /lots`, public, no login; used by the FE-07 `/lots` page). Query parameters, all optional: `search` (up to 100 characters) matches lots whose title or description contains every word, ignoring case and accents. `auctionId` limits results to one public auction; an unknown or non-public auction returns an empty list, not an error. `minPrice` and `maxPrice` filter the starting price, both limits included; they are numbers of 0 or more with at most two decimals, and `minPrice` must not be above `maxPrice`. `sort` is `closing` (closing time, soonest first; the default), `price-asc`, `price-desc` or `title` (A to Z); ties are ordered by closing time, then title. Reject invalid prices, a reversed range or an unknown `sort` with 422 `INVALID_INPUT`. Build results from the same public field list as `GET /lots/:lotId`, so `reservePrice` and preparation status never appear. Filtering by the current (live) price belongs to the bidding feature. `frontend/src/demo/catalogSearch.ts` shows the expected matching and order.
 

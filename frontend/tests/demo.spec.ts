@@ -199,7 +199,10 @@ test('website cataloguing and publication use the same persistent demo data', as
   await page.goto('/');
   await switchAccount(page, 'cataloguer');
   await page.goto('/catalogue');
-  await page.getByRole('button', { name: 'Edit Draft lounge chair' }).click();
+  await page.getByRole('tab', { name: /^Lots/ }).click();
+  await page
+    .getByRole('button', { name: 'Edit lot Draft lounge chair' })
+    .click();
   const edit = page.getByRole('form', { name: 'Edit lot', exact: true });
   await edit.getByLabel('Title', { exact: true }).fill('Prepared lounge chair');
   await edit.getByLabel('Reserve price (€, optional)').fill('3333');

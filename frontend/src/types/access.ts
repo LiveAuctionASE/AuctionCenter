@@ -1,4 +1,5 @@
-import type { Auction, Lot } from './auction';
+import type { Auction, AuctionStatus, Lot, LotPhoto } from './auction';
+export type { LotPhoto };
 import type { AccountStatus, Role, User } from './auth';
 export type AuctionTerms = { version: string; text: string };
 export type RegistrationStatus =
@@ -21,14 +22,11 @@ export type Dispute = {
   status: 'open' | 'resolved' | 'dismissed';
   resolution?: string;
 };
-export type ManagedAuction = Auction & {
-  status: 'draft' | 'published' | 'closed';
-};
+export type ManagedAuction = Auction & { status: AuctionStatus };
 export type AuctionInput = Pick<
   Auction,
   'title' | 'description' | 'startsAt' | 'endsAt'
 >;
-export type LotPhoto = { id: string; url: string };
 // Staff-only lot. reservePrice must never appear in public API responses.
 export type CatalogueLot = Lot & {
   status: 'draft' | 'ready' | 'published';
