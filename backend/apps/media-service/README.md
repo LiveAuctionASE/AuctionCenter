@@ -195,6 +195,7 @@ independent modules:
 - `migrate.py`: Database migration execution.
 - `migrations/`: Database schema definitions.
 - `tests/`: Automated tests.
+- `performance/`: Performance test scripts, test data preparation, cleanup, and documentation.
 
 ## Run Tests
 
@@ -221,6 +222,23 @@ Automated tests cover:
 - File size boundaries, invalid images, and mismatched image formats.
 - Rejection of invalid uploads without file or metadata persistence.
 - Soft deletion, file ownership, authentication, and inactive file retrieval.
+- Complete file lifecycle: upload, retrieval, deletion, and retrieval after deletion.
+- Repeated and concurrent file deletion.
+- Preservation of the original upload timestamp during soft deletion.
+
+## Performance Testing
+
+Performance tests use k6 to evaluate the file retrieval
+endpoint (`GET /api/media/{file_id}`) under normal and
+peak workloads.
+
+The tests measure response times, throughput, error rates,
+and dropped iterations. CPU and memory usage are monitored
+separately using Docker Stats.
+
+For performance targets, test setup, execution instructions,
+results, evaluation, limitations, and test data cleanup,
+see the [Performance Testing README](performance/README.md).
 
 ## Continuous Integration
 
