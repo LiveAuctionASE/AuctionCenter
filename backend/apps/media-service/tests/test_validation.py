@@ -88,7 +88,7 @@ def test_upload_file_size(
 
 def test_upload_rejects_mismatched_format(upload_context, tmp_path, create_image_bytes):
     client, saved_metadata = upload_context
-    content = create_image_bytes("GIF")
+    content = create_image_bytes("JPEG")
 
     response = client.post(
         "/api/media/upload",

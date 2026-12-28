@@ -41,14 +41,14 @@ def test_retrieve_file(tmp_path, monkeypatch, client):
     )
 
 
-def test_upload_then_retrieve_file(
-    tmp_path, monkeypatch, media_cleanup, create_image_bytes, client
+def test_file_lifecycle(
+    tmp_path, monkeypatch, media_cleanup, create_image_bytes, client, auth_headers
 ):
     user_id = uuid4()
     content = create_image_bytes("PNG")
+    headers = auth_headers(user_id)
 
     monkeypatch.setattr(main, "STORAGE_DIR", tmp_path)
-    monkeypatch.setattr(main, "get_user_id", lambda authorization: user_id)
 
     original_persist_metadata = main.persist_metadata
 
@@ -60,7 +60,7 @@ def test_upload_then_retrieve_file(
 
     upload_response = client.post(
         "/api/media/upload",
-        headers={"Authorization": "Bearer test-token"},
+        headers=headers,
         files={"file": ("sample.png", content, "image/png")},
     )
 
@@ -68,10 +68,23 @@ def test_upload_then_retrieve_file(
 
     file_id = upload_response.json()["id"]
 
-    response = client.get(f"/api/media/{file_id}")
+    retrieval_response = client.get(f"/api/media/{file_id}")
 
-    assert response.status_code == 200, "File retrieval failed"
-    assert response.content == content, "Retrieved file content is incorrect"
+    assert retrieval_response.status_code == 200, "File retrieval failed"
+    assert retrieval_response.content == content, "Retrieved file content is incorrect"
+
+    deletion_response = client.delete(
+        f"/api/media/{file_id}",
+        headers=headers,
+    )
+
+    assert deletion_response.status_code == 204, "File deletion failed"
+
+    inactive_response = client.get(f"/api/media/{file_id}")
+
+    assert inactive_response.status_code == 404, (
+        "Inactive files must not be retrievable"
+    )
 
 
 def test_retrieve_unknown_file_returns_404(migrated_database, client):
