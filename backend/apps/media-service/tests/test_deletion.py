@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from uuid import uuid4
 
@@ -75,6 +76,17 @@ def stored_file(tmp_path, media_cleanup, create_image_bytes):
 def test_owner_can_soft_delete_file(client, stored_file, auth_headers):
     file_id = stored_file["id"]
 
+    with closing(get_connection()) as connection:
+        with closing(connection.cursor()) as cursor:
+            cursor.execute(
+                "SELECT uploaded_at FROM public.media_files WHERE id = %s",
+                (file_id,),
+            )
+            row = cursor.fetchone()
+
+    assert row is not None, "File metadata was not found before deletion"
+    (uploaded_at_before,) = row
+
     response = client.delete(
         f"/api/media/{file_id}",
         headers=auth_headers(stored_file["owner_id"]),
@@ -87,7 +99,8 @@ def test_owner_can_soft_delete_file(client, stored_file, auth_headers):
             cursor.execute(
                 """
                 SELECT original_filename, storage_path,
-                       content_type, size_bytes, status, created_by
+                       content_type, size_bytes, status, created_by,
+                       uploaded_at
                 FROM public.media_files
                 WHERE id = %s
                 """,
@@ -97,7 +110,9 @@ def test_owner_can_soft_delete_file(client, stored_file, auth_headers):
 
     assert row is not None, "File metadata was physically deleted"
 
-    assert tuple(row) == (
+    *metadata, uploaded_at_after = row
+
+    assert tuple(metadata) == (
         "sample.png",
         str(file_id),
         "image/png",
@@ -106,11 +121,55 @@ def test_owner_can_soft_delete_file(client, stored_file, auth_headers):
         stored_file["owner_id"],
     ), "Deletion must only change the file status"
 
+    assert uploaded_at_after == uploaded_at_before, (
+        "Upload timestamp must remain unchanged after deletion"
+    )
+
     assert stored_file["path"].is_file(), "Physical file was deleted"
 
     assert stored_file["path"].read_bytes() == stored_file["content"], (
         "Stored file content was modified"
     )
+
+
+def test_repeated_deletion_returns_404(client, stored_file, auth_headers):
+    file_id = stored_file["id"]
+    headers = auth_headers(stored_file["owner_id"])
+
+    first_response = client.delete(
+        f"/api/media/{file_id}",
+        headers=headers,
+    )
+
+    assert first_response.status_code == 204, "Initial deletion failed"
+
+    second_response = client.delete(
+        f"/api/media/{file_id}",
+        headers=headers,
+    )
+
+    assert second_response.status_code == 404, "Repeated deletion must return HTTP 404"
+
+
+def test_concurrent_deletion_returns_204_and_404(stored_file, auth_headers):
+    file_id = stored_file["id"]
+    headers = auth_headers(stored_file["owner_id"])
+
+    def delete_file():
+        with TestClient(main.app) as client:
+            response = client.delete(
+                f"/api/media/{file_id}",
+                headers=headers,
+            )
+            return response.status_code
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first = executor.submit(delete_file)
+        second = executor.submit(delete_file)
+
+        statuses = sorted([first.result(), second.result()])
+
+    assert statuses == [204, 404], "Concurrent deletion must succeed exactly once"
 
 
 def test_inactive_file_cannot_be_retrieved(client, stored_file, auth_headers):
