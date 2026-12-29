@@ -118,3 +118,37 @@ def test_retrieve_missing_file_returns_404(tmp_path, monkeypatch, client):
     assert response.status_code == 404, (
         "Missing file in local storage must return HTTP 404"
     )
+
+
+def test_validate_media_reference_returns_json_for_existing_file(
+    tmp_path, monkeypatch, client
+):
+    file_id = uuid4()
+    (tmp_path / str(file_id)).write_bytes(b"media bytes")
+    monkeypatch.setattr(main, "STORAGE_DIR", tmp_path)
+    monkeypatch.setattr(
+        main,
+        "load_metadata",
+        lambda _: {
+            "original_filename": "sample.png",
+            "storage_path": str(file_id),
+            "content_type": "image/png",
+        },
+    )
+
+    response = client.get(f"/api/media/{file_id}/validation")
+
+    assert response.status_code == 200, "Expected a successful validation response"
+    assert response.json() == {"id": str(file_id)}, "Incorrect validation payload"
+
+
+def test_validate_unknown_media_returns_a_structured_404(monkeypatch, client):
+    file_id = uuid4()
+    monkeypatch.setattr(main, "load_metadata", lambda _: None)
+
+    response = client.get(f"/api/media/{file_id}/validation")
+
+    assert response.status_code == 404, "Unknown media must return HTTP 404"
+    assert response.json()["detail"]["code"] == "MEDIA_NOT_FOUND", (
+        "Unknown media must use the documented validation error"
+    )

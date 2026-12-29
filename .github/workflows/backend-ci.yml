@@ -39,6 +39,18 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      rabbitmq:
+        image: rabbitmq:4.4.2-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: ci_rabbit_user
+          RABBITMQ_DEFAULT_PASS: ci_rabbit_password
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
     env:
       DB_HOST: localhost
@@ -47,6 +59,8 @@ jobs:
       DB_USER: users_service_user
       DB_PASSWORD: ci_users_password
       DB_SCHEMA: public
+      RABBITMQ_URL: amqp://ci_rabbit_user:ci_rabbit_password@localhost:5672
+      RABBITMQ_PREFETCH_COUNT: 10
 
     steps:
       - uses: actions/checkout@v7
@@ -72,6 +86,9 @@ jobs:
             --ci --coverage --json --outputFile=unit-results.json
 
           npm run test --workspace=apps/api-gateway -- \
+            --ci --coverage --json --outputFile=unit-results.json
+
+          npm run test --workspace=apps/auction-service -- \
             --ci --coverage --json --outputFile=unit-results.json
 
       - name: End-to-end tests
@@ -157,7 +174,11 @@ jobs:
       - name: Formatting check
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
-          npm exec --no --workspaces -- prettier --check \
+          npm exec --no \
+            --workspace=apps/api-gateway \
+            --workspace=apps/users-service \
+            --workspace=apps/auction-service \
+            -- prettier --check \
             "src/**/*.ts" "test/**/*.ts"
 
       - name: Duplication analysis
@@ -355,12 +376,25 @@ jobs:
           done < .env.example
 
       - name: Build versioned backend images
-        run: docker compose build api-gateway users-service media-service
+        run: docker compose build api-gateway users-service auction-service media-service
 
       - name: Start backend containers
         run: |
           docker compose up -d --no-build --wait --wait-timeout 120 \
-            postgres mailpit users-service api-gateway media-service
+            postgres rabbitmq
+
+          docker compose exec -T postgres \
+            psql -U auction_service_user -d auctioncenter_db \
+            -v ON_ERROR_STOP=1 \
+            < apps/auction-service/migrations/001_create_auction_service_tables.sql
+
+          docker compose exec -T postgres \
+            psql -U auction_service_user -d auctioncenter_db \
+            -v ON_ERROR_STOP=1 \
+            < apps/auction-service/migrations/002_convert_status_columns_to_enums.sql
+
+          docker compose up -d --no-build --wait --wait-timeout 120 \
+            mailpit users-service api-gateway auction-service media-service
 
       - name: Verify backend containers
         run: bash scripts/smoke-container.sh
@@ -370,6 +404,7 @@ jobs:
           docker image save \
             "auctioncenter-api-gateway:$IMAGE_VERSION" \
             "auctioncenter-users-service:$IMAGE_VERSION" \
+            "auctioncenter-auction-service:$IMAGE_VERSION" \
             "auctioncenter-media-service:$IMAGE_VERSION" \
             | gzip > backend-images.tar.gz
 

@@ -10,16 +10,19 @@
     "apps/bidding-service",
     "apps/notification-service",
     "apps/order-payment-service",
-    "apps/realtime-service"
+    "apps/realtime-service",
+    "libs/messaging-contracts"
   ],
   "scripts": {
-    "build": "npm run build --workspace=apps/users-service && npm run build --workspace=apps/api-gateway",
+    "build": "npm run build --workspace=apps/users-service && npm run build --workspace=apps/api-gateway && npm run build --workspace=apps/auction-service",
     "build:gateway": "npm run build --workspace=apps/api-gateway",
     "build:users": "npm run build --workspace=apps/users-service",
+    "build:auction": "npm run build --workspace=apps/auction-service",
     "start:gateway": "npm run start:dev --workspace=apps/api-gateway",
     "start:users": "npm run start:dev --workspace=apps/users-service",
-    "lint": "npm run lint --workspace=apps/users-service && npm run lint --workspace=apps/api-gateway",
-    "test": "npm run test --workspace=apps/users-service && npm run test --workspace=apps/api-gateway",
+    "start:auction": "npm run start:dev --workspace=apps/auction-service",
+    "lint": "npm run lint --workspace=apps/users-service && npm run lint --workspace=apps/api-gateway && npm run lint --workspace=apps/auction-service",
+    "test": "npm run test --workspace=apps/users-service && npm run test --workspace=apps/api-gateway && npm run test --workspace=apps/auction-service",
     "test:e2e": "npm run test:e2e --workspace=apps/users-service && npm run test:e2e --workspace=apps/api-gateway"
   }
 }

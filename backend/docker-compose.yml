@@ -28,6 +28,24 @@ services:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
 
+  rabbitmq:
+    image: rabbitmq:4.4.2-management-alpine
+    container_name: auctioncenter-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-auctioncenter}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in backend/.env}
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
   users-service:
     build:
       context: .
@@ -50,12 +68,16 @@ services:
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
       SMTP_FROM: "${SMTP_FROM:-LiveBid <no-reply@localhost>}"
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-auctioncenter}:${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in backend/.env}@rabbitmq:5672
+      RABBITMQ_PREFETCH_COUNT: "10"
       WEB_APP_ORIGIN: ${WEB_APP_ORIGIN:-http://localhost:5173}
       COOKIE_SECURE: "false"
     ports:
       - "127.0.0.1:3001:3001"
     depends_on:
       postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     healthcheck:
       test:
@@ -64,6 +86,49 @@ services:
           "node",
           "-e",
           "fetch('http://127.0.0.1:3001/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  auction-service:
+    build:
+      context: .
+      dockerfile: apps/auction-service/Dockerfile
+      args:
+        VERSION: ${IMAGE_VERSION:-dev}
+    image: auctioncenter-auction-service:${IMAGE_VERSION:-dev}
+    container_name: auctioncenter-auction-service
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PORT: 3003
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB:-auctioncenter_db}
+      DB_USER: auction_service_user
+      DB_PASSWORD: ${AUCTION_SERVICE_DB_PASSWORD:?Set AUCTION_SERVICE_DB_PASSWORD in backend/.env}
+      MEDIA_SERVICE_URL: http://host.docker.internal:3002
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-auctioncenter}:${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in backend/.env}@rabbitmq:5672
+      RABBITMQ_REQUEST_TIMEOUT_MS: "5000"
+    ports:
+      - "127.0.0.1:3003:3003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      users-service:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3003/api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
         ]
       interval: 10s
       timeout: 5s
@@ -85,11 +150,14 @@ services:
       PORT: 3000
       USERS_SERVICE_URL: http://users-service:3001
       USERS_SERVICE_TIMEOUT_MS: "5000"
+      AUCTION_SERVICE_URL: http://auction-service:3003
       WEB_APP_ORIGIN: ${WEB_APP_ORIGIN:-http://localhost:5173}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
       users-service:
+        condition: service_healthy
+      auction-service:
         condition: service_healthy
     healthcheck:
       test:
@@ -145,4 +213,5 @@ services:
 
 volumes:
   postgres_data:
+  rabbitmq_data:
   media_storage:

@@ -46,6 +46,8 @@ export type NewUser = {
   status: AccountStatus;
 };
 
+export type UserProfile = Pick<AuthUser, 'id' | 'name'>;
+
 @Injectable()
 export class UsersRepository {
   constructor(private readonly database: DatabaseService) {}
@@ -90,6 +92,15 @@ export class UsersRepository {
   async findById(id: string, client?: Queryable): Promise<AuthUser | null> {
     const row = await this.findRow('u.id = $1', [id], client);
     return row ? toUser(row) : null;
+  }
+
+  async findProfilesByIds(userIds: string[]): Promise<UserProfile[]> {
+    if (userIds.length === 0) return [];
+    const result = await this.database.query<Pick<UserRow, 'id' | 'name'>>(
+      'SELECT id, name FROM users WHERE id = ANY($1::uuid[])',
+      [userIds],
+    );
+    return result.rows.map(({ id, name }) => ({ id, name }));
   }
 
   async findByIdWithPassword(

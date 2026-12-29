@@ -3,8 +3,10 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/users-service/package.json apps/users-service/package.json
 COPY apps/api-gateway/package.json apps/api-gateway/package.json
+COPY libs/messaging-contracts/package.json libs/messaging-contracts/package.json
 COPY docker/prepare-workspaces.sh docker/prepare-workspaces.sh
 RUN sh docker/prepare-workspaces.sh && npm ci
+COPY libs/messaging-contracts libs/messaging-contracts
 COPY apps/users-service apps/users-service
 RUN npm run build --workspace=apps/users-service
 
@@ -17,8 +19,10 @@ ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 COPY apps/users-service/package.json apps/users-service/package.json
 COPY apps/api-gateway/package.json apps/api-gateway/package.json
+COPY libs/messaging-contracts/package.json libs/messaging-contracts/package.json
 COPY docker/prepare-workspaces.sh docker/prepare-workspaces.sh
 RUN sh docker/prepare-workspaces.sh && npm ci --omit=dev && chown -R node:node /app
+COPY --chown=node:node libs/messaging-contracts libs/messaging-contracts
 COPY --from=build --chown=node:node /app/apps/users-service/dist apps/users-service/dist
 WORKDIR /app/apps/users-service
 USER node

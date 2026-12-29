@@ -1,11 +1,12 @@
 # LiveBid backend
 
-NestJS workspace for the LiveBid auction platform. This tree currently runs two applications against one PostgreSQL database:
+NestJS workspace for the LiveBid auction platform. This tree currently runs three NestJS applications against one PostgreSQL database:
 
 - `apps/api-gateway` — public HTTP API on port 3000
 - `apps/users-service` — users, passwords, roles, sessions, and token issuance on port 3001
+- `apps/auction-service` — auction and lot management, bidder registrations, and media references on port 3003
 
-The gateway never opens the users database. It verifies the access JWT locally, then asks the users service whether that session is still active.
+The gateway never opens the users database. It verifies access JWTs locally and continues to use Users Service HTTP endpoints. Auction Service asks Users Service to validate protected sessions using RabbitMQ RPC.
 
 ## Architecture
 
@@ -23,13 +24,27 @@ Users service :3001
         │
         ▼
 PostgreSQL (users_service_user)
+
+Auction service :3003
+  protected HTTP routes
+        │  RabbitMQ RPC: users.auth.validate_access_token
+        ▼
+RabbitMQ :5672 (users.rpc)
+        │  request / response
+        ▼
+Users service :3001
+  JWT and active-session validation
 ```
 
-Other services named in the root `package.json` (auction, bidding, notification, order-payment, realtime) are not implemented and are not started. The Docker build rewrites the workspace list inside the image so `npm ci` only installs applications whose `package.json` is in the build context. The repository files are unchanged.
+Other services named in the root `package.json` (bidding, notification, order-payment, realtime) are not implemented and are not started. Auction Service is available directly on port 3003; the existing gateway does not proxy its routes. The Docker build rewrites the workspace list inside each image so `npm ci` only installs workspaces whose `package.json` is in the build context. The repository files are unchanged.
 
-Service communication is synchronous HTTP. RabbitMQ is an existing architecture note only; this authentication path does not use it.
+The API Gateway continues to call Users Service over HTTP. Auction Service validates protected requests through RabbitMQ request-response RPC on the durable `users.rpc` queue. The shared `libs/messaging-contracts` workspace defines the RPC pattern and Zod request/response schemas; future service calls can add queue names, patterns, and contracts there.
 
-There is no shared library package. Each app owns its JWT verification code and reads the same `JWT_ACCESS_SECRET`, issuer, and audience.
+## Auction Service
+
+Auction Service asks Users Service to validate active JWT sessions and current roles over RabbitMQ RPC. RPC requests carry the shared internal service token in an AMQP header and have a bounded response timeout. Review and apply its SQL migration manually before starting it; startup verifies its five tables and never changes the schema. Its API, lifecycle rules, and known Media Service / gateway integration gaps are documented in [the Auction Service README](apps/auction-service/README.md). Swagger is at `http://localhost:3003/api/docs`.
+
+The shared messaging package defines service-to-service contracts, but each app owns its JWT verification code and reads the same `JWT_ACCESS_SECRET`, issuer, and audience.
 
 ## JWT authentication
 
@@ -238,7 +253,7 @@ Copy the example files and replace every `change_me` value:
 - `apps/users-service/.env` — local users service
 - `apps/api-gateway/.env` — local gateway
 
-The gateway and the users service must use the same `JWT_ACCESS_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE`, and `INTERNAL_SERVICE_TOKEN`.
+The gateway, users service, and Auction Service must use the same `JWT_ACCESS_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE`, and `INTERNAL_SERVICE_TOKEN`. RabbitMQ uses the separate `RABBITMQ_USER` and `RABBITMQ_PASSWORD`; `RABBITMQ_URL` points to localhost for direct runs and to the `rabbitmq` container in Compose.
 
 `COOKIE_SECURE=false` is for local HTTP only.
 
@@ -271,10 +286,11 @@ Jest runs as `node --experimental-vm-modules ../../node_modules/jest/bin/jest.js
 
 The users-service acceptance test times 50 sequential `validateSession` calls against local Postgres. A run on this machine recorded **p50 0.63 ms** and **p95 0.80 ms**. The test fails if p95 is 100 ms or higher.
 
-Login latency is dominated by scrypt and was not given a separate budget. A multi-user throughput run and a separate gateway-overhead sample were not recorded. Each protected gateway call pays for a local JWT verify plus one HTTP round trip that itself verifies the JWT and reads the session. That second read is intentional so revocation is not cached in the gateway.
+Login latency is dominated by scrypt and was not given a separate budget. A multi-user throughput run and a separate gateway-overhead sample were not recorded. Each protected gateway call pays for a local JWT verify plus one HTTP request that checks the active session. Auction Service sends its session-validation request over RabbitMQ and uses a bounded RPC timeout.
 
 ## Docker
 
+Postgres, Mailpit, RabbitMQ, Users Service, Auction Service, and the gateway are in `docker-compose.yml`. Images are tagged `auctioncenter-users-service:${IMAGE_VERSION:-dev}`, `auctioncenter-auction-service:${IMAGE_VERSION:-dev}`, and `auctioncenter-api-gateway:${IMAGE_VERSION:-dev}`.
 Postgres, Mailpit, the users service, the gateway, and the media
 service are in `docker-compose.yml`. Images are tagged
 `auctioncenter-users-service:${IMAGE_VERSION:-dev}`,
@@ -301,13 +317,18 @@ commit `.env`. If port 5432 is already in use on the host, set
 `POSTGRES_PORT=5433` in `.env`; the internal database port remains 5432.
 
 ```bash
+docker compose up -d postgres rabbitmq users-service
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/auction-service/migrations/001_create_auction_service_tables.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f apps/auction-service/migrations/002_convert_status_columns_to_enums.sql
 docker compose up -d --build --wait
 ```
 
-PostgreSQL must be healthy before the users service starts. The users service
-initializes the application and applies database migrations before bootstrapping
-the administrator account and listening for requests. The gateway waits for the
-users service health check. No manual migration command is required.
+Apply the Auction Service migration with its database role before starting the
+full Compose stack. Auction Service verifies the schema at startup and never
+applies migrations automatically. PostgreSQL must be healthy before the users
+service starts. The users service applies its own migrations, starts the
+RabbitMQ RPC consumer, and bootstraps the administrator account; the gateway
+and Auction Service wait for Users Service health.
 
 The Media Service also waits for PostgreSQL and runs its database migrations
 before starting Uvicorn on port 3002. Existing PostgreSQL installations must
@@ -319,11 +340,14 @@ From the `backend/` directory, using PowerShell:
 
 ```powershell
 $env:IMAGE_VERSION = git rev-parse --short HEAD
+docker compose build api-gateway users-service auction-service
 docker compose build api-gateway users-service media-service
 docker compose up -d --no-build --wait
 ```
 
 Build from a committed revision to keep the image tag traceable to the source.
+The Auction Service tables must already have been created with the manual SQL
+migration before starting the full Compose stack.
 
 ### Container smoke tests
 
@@ -333,6 +357,8 @@ From the `backend/` directory, with Bash and curl available:
 bash scripts/smoke-container.sh
 ```
 
+The script checks the gateway, users and Auction Service health endpoints and
+both database connections.
 The script checks the gateway, users service, and media service health
 endpoints, as well as the users and media service database connections.
 
@@ -368,11 +394,13 @@ cd backend
 docker compose up -d postgres mailpit
 npm run start:users
 npm run start:gateway
+npm run start:auction
 ```
 
 Gateway: `http://localhost:3000/api`  
 Users service (internal): `http://localhost:3001/api/v1`  
-Swagger: `http://localhost:3000/api/docs` and `http://localhost:3001/api/docs`  
+Auction service (direct): `http://localhost:3003/api/v1`
+Swagger: `http://localhost:3000/api/docs`, `http://localhost:3001/api/docs`, and `http://localhost:3003/api/docs`
 Mailpit: `http://localhost:8025`
 
 If another process is already listening on IPv4 port 3000, `http://127.0.0.1:3000` reaches that process even while the gateway container is healthy. Free the port, then start the gateway again.
