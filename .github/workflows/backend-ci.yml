@@ -224,6 +224,9 @@ jobs:
               --cov=media_service
               --cov=media_repository
               --cov=migrate
+          - service: catalog-assistant-service
+            coverage_args: >-
+              --cov=main
 
     defaults:
       run:
@@ -376,7 +379,7 @@ jobs:
           done < .env.example
 
       - name: Build versioned backend images
-        run: docker compose build api-gateway users-service auction-service media-service
+        run: docker compose build api-gateway users-service auction-service media-service catalog-assistant-service
 
       - name: Start backend containers
         run: |
@@ -394,7 +397,7 @@ jobs:
             < apps/auction-service/migrations/002_convert_status_columns_to_enums.sql
 
           docker compose up -d --no-build --wait --wait-timeout 120 \
-            mailpit users-service api-gateway auction-service media-service
+            mailpit users-service api-gateway auction-service media-service catalog-assistant-service
 
       - name: Verify backend containers
         run: bash scripts/smoke-container.sh
@@ -406,6 +409,7 @@ jobs:
             "auctioncenter-users-service:$IMAGE_VERSION" \
             "auctioncenter-auction-service:$IMAGE_VERSION" \
             "auctioncenter-media-service:$IMAGE_VERSION" \
+            "auctioncenter-catalog-assistant-service:$IMAGE_VERSION" \
             | gzip > backend-images.tar.gz
 
       - name: Upload Docker images
