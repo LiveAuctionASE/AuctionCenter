@@ -211,6 +211,33 @@ services:
       retries: 10
       start_period: 20s
 
+  catalog-assistant-service:
+    build:
+      context: .
+      dockerfile: apps/catalog-assistant-service/Dockerfile
+      args:
+        VERSION: ${IMAGE_VERSION:-dev}
+    image: auctioncenter-catalog-assistant-service:${IMAGE_VERSION:-dev}
+    container_name: auctioncenter-catalog-assistant-service
+    restart: unless-stopped
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+    ports:
+      - "127.0.0.1:3004:3004"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3004/api/health', timeout=3).close()",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
 volumes:
   postgres_data:
   rabbitmq_data:
