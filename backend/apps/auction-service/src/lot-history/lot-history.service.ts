@@ -1,9 +1,9 @@
-import { Injectable } from "@nestjs/common";
-import { paginated } from "../common/pagination";
-import { notFound } from "../common/errors";
-import { LotsRepository } from "../lots/lots.repository";
-import { LotHistoryRepository } from "./lot-history.repository";
-import type { LotHistoryListResponseDto } from "./dto/lot-history.dto";
+import { Injectable } from '@nestjs/common';
+import { paginated } from '../common/pagination';
+import { notFound } from '../common/errors';
+import { LotsRepository } from '../lots/lots.repository';
+import { LotHistoryRepository } from './lot-history.repository';
+import type { LotHistoryListResponseDto } from './dto/lot-history.dto';
 
 @Injectable()
 export class LotHistoryService {
@@ -17,7 +17,7 @@ export class LotHistoryService {
     page: number,
     limit: number,
   ): Promise<LotHistoryListResponseDto> {
-    if (!(await this.lots.findAnyById(lotId))) notFound("lot");
+    if (!(await this.lots.findAnyById(lotId))) notFound('lot');
     const result = await this.history.list(lotId, page, limit);
     return paginated(
       result.rows.map((row) => ({

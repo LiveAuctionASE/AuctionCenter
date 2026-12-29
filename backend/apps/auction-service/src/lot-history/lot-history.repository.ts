@@ -18,7 +18,10 @@ export type CreateLotHistoryRecord = {
 export class LotHistoryRepository {
   constructor(private readonly database: DatabaseService) {}
 
-  async create(client: PoolClient, record: CreateLotHistoryRecord): Promise<void> {
+  async create(
+    client: PoolClient,
+    record: CreateLotHistoryRecord,
+  ): Promise<void> {
     await client.query(
       `
         INSERT INTO public.lot_change_history (
@@ -27,7 +30,14 @@ export class LotHistoryRepository {
         )
         VALUES ($1, $2, $3, $4, $5, $6, $2, $2)
       `,
-      [record.lotId, record.actorId, record.changeType, record.oldValues, record.newValues, record.changeReason ?? null],
+      [
+        record.lotId,
+        record.actorId,
+        record.changeType,
+        record.oldValues,
+        record.newValues,
+        record.changeReason ?? null,
+      ],
     );
   }
 
@@ -45,6 +55,9 @@ export class LotHistoryRepository {
        LIMIT $2 OFFSET $3`,
       [lotId, limit, (page - 1) * limit],
     );
-    return { rows: result.rows, total: Number(countResult.rows[0]?.total ?? 0) };
+    return {
+      rows: result.rows,
+      total: Number(countResult.rows[0]?.total ?? 0),
+    };
   }
 }

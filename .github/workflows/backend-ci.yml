@@ -39,6 +39,18 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      rabbitmq:
+        image: rabbitmq:4.4.2-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: ci_rabbit_user
+          RABBITMQ_DEFAULT_PASS: ci_rabbit_password
+        ports:
+          - 5672:5672
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
     env:
       DB_HOST: localhost
@@ -47,6 +59,8 @@ jobs:
       DB_USER: users_service_user
       DB_PASSWORD: ci_users_password
       DB_SCHEMA: public
+      RABBITMQ_URL: amqp://ci_rabbit_user:ci_rabbit_password@localhost:5672
+      RABBITMQ_PREFETCH_COUNT: 10
 
     steps:
       - uses: actions/checkout@v7
@@ -157,7 +171,11 @@ jobs:
       - name: Formatting check
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
-          npm exec --no --workspaces -- prettier --check \
+          npm exec --no \
+            --workspace=apps/api-gateway \
+            --workspace=apps/users-service \
+            --workspace=apps/auction-service \
+            -- prettier --check \
             "src/**/*.ts" "test/**/*.ts"
 
       - name: Duplication analysis

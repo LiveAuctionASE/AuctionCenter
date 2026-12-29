@@ -1,24 +1,24 @@
-import { Injectable } from "@nestjs/common";
-import { AuctionStatus } from "../common/enums/auction-status.enum";
-import { LotStatus } from "../common/enums/lot-status.enum";
-import { LotChangeType } from "../common/enums/lot-change-type";
-import { ApiException } from "../common/api.exception";
-import { conflict, mapDatabaseError, notFound } from "../common/errors";
-import { paginated } from "../common/pagination";
-import type { AuthUser } from "../auth/auth-context";
-import { DatabaseService } from "../database/database.service";
-import { LotHistoryRepository } from "../lot-history/lot-history.repository";
-import { LotsRepository } from "../lots/lots.repository";
-import { AuctionsRepository, type AuctionRow } from "./auctions.repository";
-import { toAuctionResponse } from "./auction.mapper";
-import { UsersRpcClient } from "../auth/users-rpc.client";
+import { Injectable } from '@nestjs/common';
+import { AuctionStatus } from '../common/enums/auction-status.enum';
+import { LotStatus } from '../common/enums/lot-status.enum';
+import { LotChangeType } from '../common/enums/lot-change-type';
+import { ApiException } from '../common/api.exception';
+import { conflict, mapDatabaseError, notFound } from '../common/errors';
+import { paginated } from '../common/pagination';
+import type { AuthUser } from '../auth/auth-context';
+import { DatabaseService } from '../database/database.service';
+import { LotHistoryRepository } from '../lot-history/lot-history.repository';
+import { LotsRepository } from '../lots/lots.repository';
+import { AuctionsRepository, type AuctionRow } from './auctions.repository';
+import { toAuctionResponse } from './auction.mapper';
+import { UsersRpcClient } from '../auth/users-rpc.client';
 import type {
   AuctionListQuery,
   CreateAuctionInput,
   UpdateAuctionInput,
-} from "./dto/auction.dto";
+} from './dto/auction.dto';
 
-const STAFF_ROLES = ["admin", "auction-manager", "cataloguer"] as const;
+const STAFF_ROLES = ['admin', 'auction-manager', 'cataloguer'] as const;
 const PUBLIC_AUCTION_STATUSES = [
   AuctionStatus.Published,
   AuctionStatus.Open,
@@ -40,8 +40,8 @@ export class AuctionsService {
     if (new Date(input.startsAt) <= new Date())
       throw new ApiException(
         422,
-        "INVALID_DATES",
-        "startsAt must be in the future",
+        'INVALID_DATES',
+        'startsAt must be in the future',
       );
     try {
       const row = await this.auctions.create(input, actor.id);
@@ -64,12 +64,12 @@ export class AuctionsService {
   async get(id: string, user?: AuthUser) {
     const includeDrafts = this.isStaff(user);
     const row = await this.auctions.findById(id, includeDrafts);
-    if (!row) notFound("auction");
+    if (!row) notFound('auction');
     if (
       !includeDrafts &&
       !PUBLIC_AUCTION_STATUSES.includes(row.auction_status as AuctionStatus)
     )
-      notFound("auction");
+      notFound('auction');
     return this.mapResponse(row);
   }
 
@@ -77,7 +77,7 @@ export class AuctionsService {
     const row = await this.database.transaction(async (client) => {
       const current = await this.lockAuction(client, id);
       if (current.auction_status !== AuctionStatus.Draft)
-        conflict("Only draft auctions can be edited");
+        conflict('Only draft auctions can be edited');
       const startsAt = input.startsAt ?? this.asIso(current.starts_at);
       const endsAt = input.endsAt ?? this.asIso(current.ends_at);
       if (
@@ -86,8 +86,8 @@ export class AuctionsService {
       ) {
         throw new ApiException(
           422,
-          "INVALID_DATES",
-          "Auction dates must be valid and the start must be in the future",
+          'INVALID_DATES',
+          'Auction dates must be valid and the start must be in the future',
         );
       }
       const row = await this.auctions.update(client, id, input, actor.id);
@@ -103,25 +103,25 @@ export class AuctionsService {
     const row = await this.database.transaction(async (client) => {
       const auction = await this.lockAuction(client, id);
       if (auction.auction_status !== AuctionStatus.Draft)
-        conflict("Only a draft auction can be published");
+        conflict('Only a draft auction can be published');
       this.validateAuctionSchedule(auction);
       if (
         !String(auction.title).trim() ||
         !String(auction.description).trim() ||
-        !String(auction.terms_and_conditions ?? "").trim() ||
-        !String(auction.terms_version ?? "").trim()
+        !String(auction.terms_and_conditions ?? '').trim() ||
+        !String(auction.terms_version ?? '').trim()
       ) {
         throw new ApiException(
           422,
-          "INCOMPLETE_AUCTION",
-          "Title, description, terms and terms version are required before publication",
+          'INCOMPLETE_AUCTION',
+          'Title, description, terms and terms version are required before publication',
         );
       }
       if (!(await this.auctions.hasPublishedLot(client, id))) {
         throw new ApiException(
           422,
-          "AUCTION_HAS_NO_PUBLISHED_LOTS",
-          "Publish at least one lot before publishing the auction",
+          'AUCTION_HAS_NO_PUBLISHED_LOTS',
+          'Publish at least one lot before publishing the auction',
         );
       }
       const updated = await this.auctions.changeStatus(
@@ -147,7 +147,7 @@ export class AuctionsService {
         ) ||
         new Date(this.asIso(auction.starts_at)) <= new Date()
       ) {
-        conflict("Only an auction that has not started can be cancelled");
+        conflict('Only an auction that has not started can be cancelled');
       }
       const updated = await this.auctions.changeStatus(
         client,
@@ -167,15 +167,15 @@ export class AuctionsService {
     const row = await this.database.transaction(async (client) => {
       const auction = await this.lockAuction(client, id);
       if (auction.auction_status !== AuctionStatus.Published)
-        conflict("Only a published auction can be opened");
+        conflict('Only a published auction can be opened');
       const now = Date.now();
       if (
         new Date(this.asIso(auction.starts_at)).getTime() > now ||
         new Date(this.asIso(auction.ends_at)).getTime() <= now
       ) {
         conflict(
-          "Auction can only be opened during its scheduled time window",
-          "AUCTION_OUTSIDE_SCHEDULE",
+          'Auction can only be opened during its scheduled time window',
+          'AUCTION_OUTSIDE_SCHEDULE',
         );
       }
       const updated = await this.auctions.changeStatus(
@@ -225,12 +225,12 @@ export class AuctionsService {
           AuctionStatus.Closing,
         ].includes(auction.auction_status as AuctionStatus)
       ) {
-        conflict("Auction cannot be closed from its current status");
+        conflict('Auction cannot be closed from its current status');
       }
       if (new Date(this.asIso(auction.ends_at)).getTime() > Date.now()) {
         conflict(
-          "Auction cannot be closed before its scheduled end",
-          "AUCTION_NOT_ENDED",
+          'Auction cannot be closed before its scheduled end',
+          'AUCTION_NOT_ENDED',
         );
       }
       const updated = await this.auctions.changeStatus(
@@ -267,24 +267,24 @@ export class AuctionsService {
     return this.database.transaction(async (client) => {
       const auction = await this.lockAuction(client, id);
       if (auction.auction_status !== AuctionStatus.Draft)
-        conflict("Only draft auctions can be deactivated");
+        conflict('Only draft auctions can be deactivated');
       if (await this.auctions.hasActiveDependents(client, id)) {
         conflict(
-          "Deactivate the auction’s active lots and registrations before deactivating the auction",
-          "AUCTION_HAS_RELATED_RECORDS",
+          'Deactivate the auction’s active lots and registrations before deactivating the auction',
+          'AUCTION_HAS_RELATED_RECORDS',
         );
       }
       await this.auctions.deactivate(client, id, actor.id);
-      return { id, status: "inactive" as const };
+      return { id, status: 'inactive' as const };
     });
   }
 
   private async lockAuction(
-    client: import("pg").PoolClient,
+    client: import('pg').PoolClient,
     id: string,
   ): Promise<AuctionRow> {
     const auction = await this.auctions.findByIdForUpdate(client, id);
-    if (!auction) notFound("auction");
+    if (!auction) notFound('auction');
     return auction;
   }
 
@@ -321,8 +321,8 @@ export class AuctionsService {
     ) {
       throw new ApiException(
         422,
-        "INVALID_DATES",
-        "Auction start and end dates are not publishable",
+        'INVALID_DATES',
+        'Auction start and end dates are not publishable',
       );
     }
   }

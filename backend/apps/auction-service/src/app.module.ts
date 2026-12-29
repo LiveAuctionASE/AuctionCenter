@@ -17,8 +17,19 @@ import { AppController } from './app.controller';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true, envFilePath: ['.env', 'apps/auction-service/.env'], validate: validateAuctionConfig }),
-    DatabaseModule, PersistenceModule, AuctionsModule, LotsModule, RegistrationsModule, LotMediaModule, LotHistoryModule, UsersRpcModule,
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: ['.env', 'apps/auction-service/.env'],
+      validate: validateAuctionConfig,
+    }),
+    DatabaseModule,
+    PersistenceModule,
+    AuctionsModule,
+    LotsModule,
+    RegistrationsModule,
+    LotMediaModule,
+    LotHistoryModule,
+    UsersRpcModule,
   ],
   controllers: [AppController],
   providers: [

@@ -6,7 +6,19 @@ import { LotMediaRepository } from '../lot-media/lot-media.repository';
 import { LotHistoryRepository } from '../lot-history/lot-history.repository';
 
 @Module({
-  providers: [AuctionsRepository, LotsRepository, AuctionRegistrationsRepository, LotMediaRepository, LotHistoryRepository],
-  exports: [AuctionsRepository, LotsRepository, AuctionRegistrationsRepository, LotMediaRepository, LotHistoryRepository],
+  providers: [
+    AuctionsRepository,
+    LotsRepository,
+    AuctionRegistrationsRepository,
+    LotMediaRepository,
+    LotHistoryRepository,
+  ],
+  exports: [
+    AuctionsRepository,
+    LotsRepository,
+    AuctionRegistrationsRepository,
+    LotMediaRepository,
+    LotHistoryRepository,
+  ],
 })
 export class PersistenceModule {}

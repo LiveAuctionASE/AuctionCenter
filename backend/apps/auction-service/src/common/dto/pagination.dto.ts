@@ -5,7 +5,8 @@ import { isUuid } from '../validation';
 export class PaginationDto {
   @ApiPropertyOptional({ minimum: 1, default: 1 }) page = 1;
   @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 20 }) limit = 20;
-  @ApiPropertyOptional({ enum: ['ASC', 'DESC'], default: 'DESC' }) sortOrder: 'ASC' | 'DESC' = 'DESC';
+  @ApiPropertyOptional({ enum: ['ASC', 'DESC'], default: 'DESC' }) sortOrder:
+    'ASC' | 'DESC' = 'DESC';
 }
 
 export class PaginationMetadataDto {

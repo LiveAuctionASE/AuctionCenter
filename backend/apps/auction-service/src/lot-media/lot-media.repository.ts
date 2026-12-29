@@ -9,19 +9,38 @@ export type LotMediaRow = QueryResultRow & Record<string, unknown>;
 export class LotMediaRepository {
   constructor(private readonly database: DatabaseService) {}
 
-  async attach(client: PoolClient, lotId: string, mediaIds: string[], actorId: string, initialOrder = 0): Promise<void> {
+  async attach(
+    client: PoolClient,
+    lotId: string,
+    mediaIds: string[],
+    actorId: string,
+    initialOrder = 0,
+  ): Promise<void> {
     for (const [index, mediaId] of mediaIds.entries()) {
       await client.query(
         `INSERT INTO public.lot_media (lot_id, media_id, display_order, is_primary, created_by, updated_by)
          VALUES ($1, $2, $3, $4, $5, $5)`,
-        [lotId, mediaId, initialOrder + index, initialOrder + index === 0, actorId],
+        [
+          lotId,
+          mediaId,
+          initialOrder + index,
+          initialOrder + index === 0,
+          actorId,
+        ],
       );
     }
   }
 
-  async replace(client: PoolClient, lotId: string, items: LotMediaInput[], actorId: string): Promise<void> {
+  async replace(
+    client: PoolClient,
+    lotId: string,
+    items: LotMediaInput[],
+    actorId: string,
+  ): Promise<void> {
     const currentItems = await this.listForUpdate(client, lotId);
-    const currentByMediaId = new Map(currentItems.map((item) => [String(item.media_id), item]));
+    const currentByMediaId = new Map(
+      currentItems.map((item) => [String(item.media_id), item]),
+    );
     const requestedIds = new Set(items.map((item) => item.mediaId));
 
     for (const current of currentItems) {
@@ -53,7 +72,14 @@ export class LotMediaRepository {
           `INSERT INTO public.lot_media (
              lot_id, media_id, display_order, is_primary, attributes, created_by, updated_by
            ) VALUES ($1, $2, $3, $4, $5, $6, $6)`,
-          [lotId, item.mediaId, item.displayOrder, item.isPrimary, item.attributes, actorId],
+          [
+            lotId,
+            item.mediaId,
+            item.displayOrder,
+            item.isPrimary,
+            item.attributes,
+            actorId,
+          ],
         );
       }
     }
@@ -70,7 +96,10 @@ export class LotMediaRepository {
     return result.rows;
   }
 
-  async listForUpdate(client: PoolClient, lotId: string): Promise<LotMediaRow[]> {
+  async listForUpdate(
+    client: PoolClient,
+    lotId: string,
+  ): Promise<LotMediaRow[]> {
     const result = await client.query<LotMediaRow>(
       `SELECT * FROM public.lot_media
        WHERE lot_id = $1 AND status = 'active'
@@ -81,7 +110,11 @@ export class LotMediaRepository {
     return result.rows;
   }
 
-  async findByMediaIdForUpdate(client: PoolClient, lotId: string, mediaId: string): Promise<LotMediaRow | null> {
+  async findByMediaIdForUpdate(
+    client: PoolClient,
+    lotId: string,
+    mediaId: string,
+  ): Promise<LotMediaRow | null> {
     const result = await client.query<LotMediaRow>(
       `SELECT * FROM public.lot_media
        WHERE lot_id = $1 AND media_id = $2 AND status = 'active'
@@ -91,7 +124,12 @@ export class LotMediaRepository {
     return result.rows[0] ?? null;
   }
 
-  async clearPrimary(client: PoolClient, lotId: string, exceptId: string, actorId: string): Promise<void> {
+  async clearPrimary(
+    client: PoolClient,
+    lotId: string,
+    exceptId: string,
+    actorId: string,
+  ): Promise<void> {
     await client.query(
       `UPDATE public.lot_media
        SET is_primary = FALSE, updated_at = CURRENT_TIMESTAMP, updated_by = $3
@@ -130,7 +168,11 @@ export class LotMediaRepository {
     return result.rows[0]!;
   }
 
-  async deactivate(client: PoolClient, id: string, actorId: string): Promise<void> {
+  async deactivate(
+    client: PoolClient,
+    id: string,
+    actorId: string,
+  ): Promise<void> {
     await client.query(
       `UPDATE public.lot_media
        SET status = 'inactive', is_primary = FALSE, updated_at = CURRENT_TIMESTAMP, updated_by = $2
@@ -139,7 +181,10 @@ export class LotMediaRepository {
     );
   }
 
-  async firstActive(client: PoolClient, lotId: string): Promise<LotMediaRow | null> {
+  async firstActive(
+    client: PoolClient,
+    lotId: string,
+  ): Promise<LotMediaRow | null> {
     const result = await client.query<LotMediaRow>(
       `SELECT id, media_id FROM public.lot_media
        WHERE lot_id = $1 AND status = 'active'
@@ -149,7 +194,11 @@ export class LotMediaRepository {
     return result.rows[0] ?? null;
   }
 
-  async setPrimary(client: PoolClient, id: string, actorId: string): Promise<void> {
+  async setPrimary(
+    client: PoolClient,
+    id: string,
+    actorId: string,
+  ): Promise<void> {
     await client.query(
       `UPDATE public.lot_media SET is_primary = TRUE, updated_at = CURRENT_TIMESTAMP, updated_by = $2 WHERE id = $1`,
       [id, actorId],

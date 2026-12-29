@@ -1,12 +1,12 @@
-import { Injectable } from "@nestjs/common";
-import type { PoolClient, QueryResultRow } from "pg";
-import { AuctionStatus } from "../common/enums/auction-status.enum";
-import { DatabaseService } from "../database/database.service";
+import { Injectable } from '@nestjs/common';
+import type { PoolClient, QueryResultRow } from 'pg';
+import { AuctionStatus } from '../common/enums/auction-status.enum';
+import { DatabaseService } from '../database/database.service';
 import type {
   AuctionListQuery,
   CreateAuctionInput,
   UpdateAuctionInput,
-} from "./dto/auction.dto";
+} from './dto/auction.dto';
 
 export type AuctionRow = QueryResultRow & Record<string, unknown>;
 export type AuctionListResult = { rows: AuctionRow[]; total: number };
@@ -65,13 +65,13 @@ export class AuctionsRepository {
     }
 
     const sortColumns: Record<string, string> = {
-      title: "a.title",
-      startsAt: "a.starts_at",
-      endsAt: "a.ends_at",
-      createdAt: "a.created_at",
+      title: 'a.title',
+      startsAt: 'a.starts_at',
+      endsAt: 'a.ends_at',
+      createdAt: 'a.created_at',
     };
-    const sortColumn = sortColumns[query.sortBy ?? "startsAt"] ?? "a.starts_at";
-    const where = conditions.join(" AND ");
+    const sortColumn = sortColumns[query.sortBy ?? 'startsAt'] ?? 'a.starts_at';
+    const where = conditions.join(' AND ');
     const countResult = await this.database.query<{ total: string }>(
       `SELECT count(*)::text AS total FROM public.auctions a WHERE ${where}`,
       values,
@@ -83,10 +83,10 @@ export class AuctionsRepository {
                 FROM public.lots l
                 WHERE l.auction_id = a.id
                   AND l.status = 'active'
-                  ${includeDrafts ? "" : "AND l.lot_status IN ('PUBLISHED', 'OPEN', 'CLOSING', 'CLOSED', 'SOLD', 'UNSOLD')"}) AS lot_count
+                  ${includeDrafts ? '' : "AND l.lot_status IN ('PUBLISHED', 'OPEN', 'CLOSING', 'CLOSED', 'SOLD', 'UNSOLD')"}) AS lot_count
         FROM public.auctions a
         WHERE ${where}
-        ORDER BY ${sortColumn} ${query.sortOrder === "ASC" ? "ASC" : "DESC"}, a.id
+        ORDER BY ${sortColumn} ${query.sortOrder === 'ASC' ? 'ASC' : 'DESC'}, a.id
         LIMIT $${values.length + 1} OFFSET $${values.length + 2}
       `,
       [...values, query.limit, (query.page - 1) * query.limit],
@@ -134,14 +134,14 @@ export class AuctionsRepository {
     actorId: string,
   ): Promise<AuctionRow> {
     const columns: Record<string, string> = {
-      title: "title",
-      description: "description",
-      currencyCode: "currency_code",
-      startsAt: "starts_at",
-      endsAt: "ends_at",
-      termsAndConditions: "terms_and_conditions",
-      termsVersion: "terms_version",
-      attributes: "attributes",
+      title: 'title',
+      description: 'description',
+      currencyCode: 'currency_code',
+      startsAt: 'starts_at',
+      endsAt: 'ends_at',
+      termsAndConditions: 'terms_and_conditions',
+      termsVersion: 'terms_version',
+      attributes: 'attributes',
     };
     const values: unknown[] = [id, actorId];
     const assignments: string[] = [];
@@ -153,7 +153,7 @@ export class AuctionsRepository {
     }
     const result = await client.query<AuctionRow>(
       `UPDATE public.auctions
-       SET ${assignments.join(", ")}, updated_at = CURRENT_TIMESTAMP, updated_by = $2
+       SET ${assignments.join(', ')}, updated_at = CURRENT_TIMESTAMP, updated_by = $2
        WHERE id = $1
        RETURNING *`,
       values,

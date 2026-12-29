@@ -7,7 +7,8 @@ export class BiddingContextAuctionDto {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ enum: Object.values(AuctionStatus) }) status!: AuctionStatus;
   @ApiProperty() currencyCode!: string;
-  @ApiProperty({ format: 'date-time', nullable: true }) startsAt!: string | null;
+  @ApiProperty({ format: 'date-time', nullable: true }) startsAt!:
+    string | null;
   @ApiProperty({ format: 'date-time', nullable: true }) endsAt!: string | null;
 }
 
@@ -18,12 +19,18 @@ export class BiddingContextLotDto {
   @ApiProperty({ enum: Object.values(LotStatus) }) status!: LotStatus;
   @ApiPropertyOptional({ nullable: true }) startingPrice!: number | null;
   @ApiPropertyOptional({ nullable: true }) reservePrice!: number | null;
-  @ApiPropertyOptional({ format: 'date-time', nullable: true }) closingAt!: string | null;
+  @ApiPropertyOptional({ format: 'date-time', nullable: true }) closingAt!:
+    string | null;
 }
 
 export class BiddingContextResponseDto {
-  @ApiProperty({ type: BiddingContextAuctionDto }) auction!: BiddingContextAuctionDto;
+  @ApiProperty({ type: BiddingContextAuctionDto })
+  auction!: BiddingContextAuctionDto;
   @ApiProperty({ type: [BiddingContextLotDto] }) lots!: BiddingContextLotDto[];
-  @ApiPropertyOptional({ enum: Object.values(RegistrationStatus), nullable: true }) bidderRegistrationStatus!: RegistrationStatus | null;
+  @ApiPropertyOptional({
+    enum: Object.values(RegistrationStatus),
+    nullable: true,
+  })
+  bidderRegistrationStatus!: RegistrationStatus | null;
   @ApiProperty() bidderEligible!: boolean;
 }

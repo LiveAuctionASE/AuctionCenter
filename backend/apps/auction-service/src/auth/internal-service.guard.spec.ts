@@ -8,7 +8,9 @@ function context(token?: string) {
 }
 
 describe('InternalServiceGuard', () => {
-  const guard = new InternalServiceGuard({ getOrThrow: () => 'secret-internal-token' } as unknown as ConfigService);
+  const guard = new InternalServiceGuard({
+    getOrThrow: () => 'secret-internal-token',
+  } as unknown as ConfigService);
 
   it('accepts a matching internal service token', () => {
     expect(guard.canActivate(context('secret-internal-token'))).toBe(true);

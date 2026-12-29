@@ -1,4 +1,10 @@
-import { ArgumentsHost, Catch, ExceptionFilter, HttpException, Logger } from '@nestjs/common';
+import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  HttpException,
+  Logger,
+} from '@nestjs/common';
 import type { Response } from 'express';
 
 @Catch()
@@ -11,14 +17,23 @@ export class ApiExceptionFilter implements ExceptionFilter {
     if (error instanceof HttpException) {
       const status = error.getStatus();
       const body = error.getResponse();
-      response.status(status).json(
-        typeof body === 'object' && body !== null
-          ? body
-          : { statusCode: status, code: 'HTTP_ERROR', message: String(body) },
-      );
+      response
+        .status(status)
+        .json(
+          typeof body === 'object' && body !== null
+            ? body
+            : { statusCode: status, code: 'HTTP_ERROR', message: String(body) },
+        );
       return;
     }
-    this.logger.error('Unhandled error', error instanceof Error ? error.stack : undefined);
-    response.status(500).json({ statusCode: 500, code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' });
+    this.logger.error(
+      'Unhandled error',
+      error instanceof Error ? error.stack : undefined,
+    );
+    response.status(500).json({
+      statusCode: 500,
+      code: 'INTERNAL_ERROR',
+      message: 'An unexpected error occurred',
+    });
   }
 }

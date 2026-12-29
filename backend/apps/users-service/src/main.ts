@@ -12,19 +12,26 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   configureApp(app);
   const configService = app.get(ConfigService);
-  const prefetchCount = Number(configService.get<string>('RABBITMQ_PREFETCH_COUNT') ?? 10);
+  const prefetchCount = Number(
+    configService.get<string>('RABBITMQ_PREFETCH_COUNT') ?? 10,
+  );
   if (!Number.isInteger(prefetchCount) || prefetchCount <= 0) {
     throw new Error('RABBITMQ_PREFETCH_COUNT must be a positive integer');
   }
   app.connectMicroservice<MicroserviceOptions>({
     transport: Transport.RMQ,
     options: {
-      urls: [configService.get<string>('RABBITMQ_URL') ?? 'amqp://127.0.0.1:5672'],
+      urls: [
+        configService.get<string>('RABBITMQ_URL') ?? 'amqp://127.0.0.1:5672',
+      ],
       queue: RPC_QUEUES.users,
       queueOptions: { durable: true },
       prefetchCount,
       noAck: true,
-      socketOptions: { heartbeatIntervalInSeconds: 30, reconnectTimeInSeconds: 5 },
+      socketOptions: {
+        heartbeatIntervalInSeconds: 30,
+        reconnectTimeInSeconds: 5,
+      },
     },
   });
   app.enableShutdownHooks();

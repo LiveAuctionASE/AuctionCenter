@@ -13,11 +13,20 @@ import { UsersRpcClient, USERS_RPC_CLIENT } from './users-rpc.client';
         useFactory: (config: ConfigService) => ({
           transport: Transport.RMQ,
           options: {
-            urls: [config.get<string>('RABBITMQ_URL') ?? 'amqp://127.0.0.1:5672'],
+            urls: [
+              config.get<string>('RABBITMQ_URL') ?? 'amqp://127.0.0.1:5672',
+            ],
             queue: RPC_QUEUES.users,
             queueOptions: { durable: true },
-            headers: { 'x-internal-service-token': config.getOrThrow<string>('INTERNAL_SERVICE_TOKEN') },
-            socketOptions: { heartbeatIntervalInSeconds: 30, reconnectTimeInSeconds: 5 },
+            headers: {
+              'x-internal-service-token': config.getOrThrow<string>(
+                'INTERNAL_SERVICE_TOKEN',
+              ),
+            },
+            socketOptions: {
+              heartbeatIntervalInSeconds: 30,
+              reconnectTimeInSeconds: 5,
+            },
           },
         }),
       },

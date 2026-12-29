@@ -4,7 +4,8 @@ import type { AuctionResponseDto, AuctionUserDto } from './dto/auction.dto';
 function isoDate(value: unknown): string | null {
   if (value == null) return null;
   if (value instanceof Date) return value.toISOString();
-  if (typeof value === 'string' || typeof value === 'number') return new Date(value).toISOString();
+  if (typeof value === 'string' || typeof value === 'number')
+    return new Date(value).toISOString();
   return null;
 }
 
@@ -24,7 +25,10 @@ export function toAuctionResponse(
     auctionStatus: row.auction_status as AuctionResponseDto['auctionStatus'],
     lotCount: Number(row.lot_count ?? 0),
     publishedAt: isoDate(row.published_at),
-    termsAndConditions: row.terms_and_conditions == null ? null : String(row.terms_and_conditions),
+    termsAndConditions:
+      row.terms_and_conditions == null
+        ? null
+        : String(row.terms_and_conditions),
     termsVersion: row.terms_version == null ? null : String(row.terms_version),
     attributes: (row.attributes ?? {}) as Record<string, unknown>,
     createdBy,
@@ -40,5 +44,8 @@ export async function toAuctionResponseWithCount(
   row: AuctionRow,
   countActiveLots: (auctionId: string) => Promise<number>,
 ): Promise<AuctionResponseDto> {
-  return toAuctionResponse({ ...row, lot_count: await countActiveLots(String(row.id)) });
+  return toAuctionResponse({
+    ...row,
+    lot_count: await countActiveLots(String(row.id)),
+  });
 }

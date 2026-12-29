@@ -5,7 +5,11 @@ export function unversionedApiAlias(url: string): string {
   const queryAt = url.indexOf('?');
   const path = queryAt === -1 ? url : url.slice(0, queryAt);
   const query = queryAt === -1 ? '' : url.slice(queryAt);
-  if (!path.startsWith('/api/') || /^\/api\/(?:v\d+|docs(?:\/|-|$)|health(?:\/|$))/.test(path)) return url;
+  if (
+    !path.startsWith('/api/') ||
+    /^\/api\/(?:v\d+|docs(?:\/|-|$)|health(?:\/|$))/.test(path)
+  )
+    return url;
   return `/api/v1${path.slice('/api'.length)}${query}`;
 }
 

@@ -9,6 +9,9 @@ export function toLotMediaResponse(row: LotMediaRow): LotMediaResponseDto {
     displayOrder: Number(row.display_order),
     isPrimary: Boolean(row.is_primary),
     attributes: (row.attributes ?? {}) as Record<string, unknown>,
-    createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : new Date(String(row.created_at)).toISOString(),
+    createdAt:
+      row.created_at instanceof Date
+        ? row.created_at.toISOString()
+        : new Date(String(row.created_at)).toISOString(),
   };
 }

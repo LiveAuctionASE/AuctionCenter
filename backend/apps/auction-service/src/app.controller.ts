@@ -11,12 +11,17 @@ export class AppController {
   @Public()
   @Get('health')
   @ApiOperation({ summary: 'Auction Service liveness' })
-  health() { return { status: 'ok' }; }
+  health() {
+    return { status: 'ok' };
+  }
 
   @Public()
   @Get('health/database')
   @ApiOperation({ summary: 'Auction Service database connectivity' })
   async databaseHealth() {
-    return { status: 'connected', database: await this.database.currentDatabase() };
+    return {
+      status: 'connected',
+      database: await this.database.currentDatabase(),
+    };
   }
 }

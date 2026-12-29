@@ -5,5 +5,9 @@ import { DatabaseService } from './database.service';
 import { DatabaseHealthRepository } from './database-health.repository';
 
 @Global()
-@Module({ imports: [ConfigModule], providers: [AuctionConfig, DatabaseService, DatabaseHealthRepository], exports: [DatabaseService, DatabaseHealthRepository] })
+@Module({
+  imports: [ConfigModule],
+  providers: [AuctionConfig, DatabaseService, DatabaseHealthRepository],
+  exports: [DatabaseService, DatabaseHealthRepository],
+})
 export class DatabaseModule {}
