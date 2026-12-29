@@ -219,7 +219,7 @@ describe('Auction feature services', () => {
 
   it('creates a lot and its history entry in the same transaction', async () => {
     const media = {
-      attach: jest.fn(),
+      replace: jest.fn().mockResolvedValue(undefined),
       listForUpdate: jest.fn().mockResolvedValue([]),
     };
     const mediaService = { assertExists: jest.fn() };
@@ -255,7 +255,7 @@ describe('Auction feature services', () => {
       'Bearer token',
     );
     expect(created.lotStatus).toBe('DRAFT');
-    expect(media.attach).toHaveBeenCalled();
+    expect(media.replace).toHaveBeenCalledWith({}, lot.id, [], actor.id);
     expect(history.create).toHaveBeenCalledWith(
       {},
       expect.objectContaining({ changeType: 'LOT_CREATED' }),

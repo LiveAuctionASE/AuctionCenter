@@ -35,10 +35,13 @@ describe('AuctionProxyService', () => {
           'content-type': 'application/json',
         })[name],
     } as unknown as Request;
+    const responseStatus = jest.fn().mockReturnThis();
+    const responseSetHeader = jest.fn();
+    const responseSend = jest.fn();
     const response = {
-      status: jest.fn().mockReturnThis(),
-      setHeader: jest.fn(),
-      send: jest.fn(),
+      status: responseStatus,
+      setHeader: responseSetHeader,
+      send: responseSend,
     } as unknown as Response;
 
     await proxy.forward(request, response);
@@ -48,15 +51,15 @@ describe('AuctionProxyService', () => {
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ title: 'Spring sale' }),
-        headers: expect.objectContaining({
-          authorization: 'Bearer access-token',
-          'content-type': 'application/json',
-          'x-forwarded-for': '127.0.0.1',
-        }),
       }),
     );
-    expect(response.status).toHaveBeenCalledWith(201);
-    expect(response.send).toHaveBeenCalledWith('{"id":"auction-id"}');
+    const requestOptions = fetch.mock.calls[0][1] as RequestInit;
+    const forwardedHeaders = requestOptions.headers as Headers;
+    expect(forwardedHeaders.get('authorization')).toBe('Bearer access-token');
+    expect(forwardedHeaders.get('content-type')).toBe('application/json');
+    expect(forwardedHeaders.get('x-forwarded-for')).toBe('127.0.0.1');
+    expect(responseStatus).toHaveBeenCalledWith(201);
+    expect(responseSend).toHaveBeenCalledWith('{"id":"auction-id"}');
   });
 
   it('returns a structured unavailable error when Auction Service cannot be reached', async () => {
