@@ -151,6 +151,16 @@ Endpoint: `GET /api/media/{file_id}`
 - Returns HTTP 422 for invalid file IDs.
 - Returns HTTP 404 if the file is inactive, or if the metadata or stored file is missing.
 
+## Media Reference Validation
+
+Endpoint: `GET /api/media/{file_id}/validation`
+
+- Returns JSON `{ "id": "<file_id>" }` when an active media record and its stored file exist.
+- Returns HTTP 422 for invalid file IDs.
+- Returns HTTP 404 with `detail.code` set to `MEDIA_NOT_FOUND` when the file is inactive or its metadata or stored file is missing.
+- Keeps the file retrieval endpoint's original binary response unchanged.
+- Auction Service uses this endpoint when associating media UUIDs with lots.
+
 ## File Deletion
 
 Endpoint: `DELETE /api/media/{file_id}`
@@ -182,7 +192,7 @@ The following metadata is stored in PostgreSQL:
 - File status (`active` or `inactive`)
 - File owner (`created_by`)
 
-`GET /api/media/{file_id}` returns the file ID when the authenticated user owns an active upload. Auction Service uses this endpoint to validate media associations.
+`GET /api/media/{file_id}/validation` returns the file ID as JSON for an active upload whose stored file exists. Auction Service uses this endpoint to validate media associations. File retrieval remains available as a binary response at `GET /api/media/{file_id}`.
 
 ## Architecture
 

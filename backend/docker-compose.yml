@@ -150,11 +150,14 @@ services:
       PORT: 3000
       USERS_SERVICE_URL: http://users-service:3001
       USERS_SERVICE_TIMEOUT_MS: "5000"
+      AUCTION_SERVICE_URL: http://auction-service:3003
       WEB_APP_ORIGIN: ${WEB_APP_ORIGIN:-http://localhost:5173}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
       users-service:
+        condition: service_healthy
+      auction-service:
         condition: service_healthy
     healthcheck:
       test:

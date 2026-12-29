@@ -88,6 +88,9 @@ jobs:
           npm run test --workspace=apps/api-gateway -- \
             --ci --coverage --json --outputFile=unit-results.json
 
+          npm run test --workspace=apps/auction-service -- \
+            --ci --coverage --json --outputFile=unit-results.json
+
       - name: End-to-end tests
         run: |
           npm run test:e2e --workspace=apps/users-service -- \

@@ -136,6 +136,19 @@ def download(file_id: UUID):
     )
 
 
+@app.get("/api/media/{file_id}/validation")
+def validate_media_reference(file_id: UUID):
+    metadata = load_metadata(file_id)
+
+    if metadata is None or retrieve_file(metadata, STORAGE_DIR) is None:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "MEDIA_NOT_FOUND", "message": "File not found"},
+        )
+
+    return {"id": str(file_id)}
+
+
 @app.delete("/api/media/{file_id}", status_code=204)
 def delete(
     file_id: UUID,

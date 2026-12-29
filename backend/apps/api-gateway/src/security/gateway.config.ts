@@ -7,6 +7,7 @@ export class GatewayConfig {
   readonly jwtIssuer: string;
   readonly jwtAudience: string;
   readonly usersServiceUrl: string;
+  readonly auctionServiceUrl: string;
   readonly internalToken: string;
   readonly timeoutMs: number;
   readonly webOrigins: string[];
@@ -17,6 +18,9 @@ export class GatewayConfig {
     this.jwtAudience = config.get<string>('JWT_AUDIENCE') ?? 'livebid-api';
     this.usersServiceUrl = (
       config.get<string>('USERS_SERVICE_URL') ?? 'http://127.0.0.1:3001'
+    ).replace(/\/+$/, '');
+    this.auctionServiceUrl = (
+      config.get<string>('AUCTION_SERVICE_URL') ?? 'http://127.0.0.1:3003'
     ).replace(/\/+$/, '');
     this.internalToken = required(config, 'INTERNAL_SERVICE_TOKEN', 32);
     this.timeoutMs = Number(
