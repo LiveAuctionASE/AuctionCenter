@@ -373,12 +373,25 @@ jobs:
           done < .env.example
 
       - name: Build versioned backend images
-        run: docker compose build api-gateway users-service media-service
+        run: docker compose build api-gateway users-service auction-service media-service
 
       - name: Start backend containers
         run: |
           docker compose up -d --no-build --wait --wait-timeout 120 \
-            postgres mailpit users-service api-gateway media-service
+            postgres rabbitmq
+
+          docker compose exec -T postgres \
+            psql -U auction_service_user -d auctioncenter_db \
+            -v ON_ERROR_STOP=1 \
+            < apps/auction-service/migrations/001_create_auction_service_tables.sql
+
+          docker compose exec -T postgres \
+            psql -U auction_service_user -d auctioncenter_db \
+            -v ON_ERROR_STOP=1 \
+            < apps/auction-service/migrations/002_convert_status_columns_to_enums.sql
+
+          docker compose up -d --no-build --wait --wait-timeout 120 \
+            mailpit users-service api-gateway auction-service media-service
 
       - name: Verify backend containers
         run: bash scripts/smoke-container.sh
@@ -388,6 +401,7 @@ jobs:
           docker image save \
             "auctioncenter-api-gateway:$IMAGE_VERSION" \
             "auctioncenter-users-service:$IMAGE_VERSION" \
+            "auctioncenter-auction-service:$IMAGE_VERSION" \
             "auctioncenter-media-service:$IMAGE_VERSION" \
             | gzip > backend-images.tar.gz
 
