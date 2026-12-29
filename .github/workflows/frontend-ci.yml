@@ -121,13 +121,27 @@ jobs:
       - name: Generate isolated local backend credentials
         run: node backend/scripts/setup-local-env.mjs
       - name: Start real services and database
-        run: docker compose -f backend/docker-compose.yml up --build --wait --wait-timeout 180 -d
+        run: |
+          docker compose -f backend/docker-compose.yml up -d --wait --wait-timeout 180 \
+            postgres rabbitmq
+
+          docker compose -f backend/docker-compose.yml exec -T postgres \
+            psql -U auction_service_user -d auctioncenter_db \
+            -v ON_ERROR_STOP=1 \
+            < backend/apps/auction-service/migrations/001_create_auction_service_tables.sql
+
+          docker compose -f backend/docker-compose.yml exec -T postgres \
+            psql -U auction_service_user -d auctioncenter_db \
+            -v ON_ERROR_STOP=1 \
+            < backend/apps/auction-service/migrations/002_convert_status_columns_to_enums.sql
+
+          docker compose -f backend/docker-compose.yml up --build --wait --wait-timeout 180 -d
       - name: Browser acceptance against real API and Mailpit
         run: npm run test:backend
         working-directory: frontend
       - name: Integration diagnostics
         if: ${{ failure() }}
-        run: docker compose -f backend/docker-compose.yml logs --tail=100 users-service api-gateway postgres
+        run: docker compose -f backend/docker-compose.yml logs --tail=100 users-service auction-service api-gateway media-service postgres rabbitmq
       - name: Save integration failure reports
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
