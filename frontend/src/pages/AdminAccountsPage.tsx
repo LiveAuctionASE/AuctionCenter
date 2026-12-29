@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PageHeading } from '../components/atoms/PageHeading';
+import { PageHeader } from '../components/molecules/PageHeader';
 import { Button } from '../components/atoms/Button';
 import { TextField } from '../components/molecules/TextField';
 import { SelectField } from '../components/molecules/SelectField';
@@ -44,15 +44,15 @@ export function AdminAccountsPage() {
   const accounts = result.data?.accounts;
   const searchPending = query !== search;
   return (
-    <div className="accounts-page">
-      <header className="accounts-page-heading">
-        <PageHeading>Manage accounts</PageHeading>
-        <p className="accounts-description">
-          Manage your community’s access. Assign staff roles and enable or
-          disable accounts. Public registration creates bidders only.
-        </p>
-      </header>
-      <section className="accounts-toolbar" aria-label="Account search">
+    <div className="settings-page">
+      <PageHeader
+        title="Manage accounts"
+        description="Manage your community’s access. Assign staff roles and enable or disable accounts. Public registration creates bidders only."
+      />
+      <section
+        className="accounts-toolbar surface-panel"
+        aria-label="Account search"
+      >
         <div className="accounts-search">
           <TextField
             label="Find account"

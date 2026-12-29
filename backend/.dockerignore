@@ -8,3 +8,10 @@
 *.md
 !apps/users-service/src/**
 !apps/api-gateway/src/**
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.coverage
+**/reports
+apps/media-service/storage

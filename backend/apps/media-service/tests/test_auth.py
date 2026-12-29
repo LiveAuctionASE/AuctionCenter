@@ -23,14 +23,16 @@ def test_get_user_id_from_valid_token(monkeypatch):
         algorithm="HS256",
     )
 
-    assert main.get_user_id(f"Bearer {token}") == user_id
+    assert main.get_user_id(f"Bearer {token}") == user_id, (
+        "Incorrect user ID extracted from valid token"
+    )
 
 
 def test_get_user_id_requires_authentication():
     with pytest.raises(HTTPException) as exc:
         main.get_user_id(None)
 
-    assert exc.value.status_code == 401
+    assert exc.value.status_code == 401, "Missing authentication must return HTTP 401"
 
 
 def test_get_user_id_rejects_invalid_token(monkeypatch):
@@ -39,7 +41,7 @@ def test_get_user_id_rejects_invalid_token(monkeypatch):
     with pytest.raises(HTTPException) as exc:
         main.get_user_id("Bearer invalid-token")
 
-    assert exc.value.status_code == 401
+    assert exc.value.status_code == 401, "Invalid token must return HTTP 401"
 
 
 def test_get_user_id_rejects_invalid_user_id(monkeypatch):
@@ -60,4 +62,4 @@ def test_get_user_id_rejects_invalid_user_id(monkeypatch):
     with pytest.raises(HTTPException) as exc:
         main.get_user_id(f"Bearer {token}")
 
-    assert exc.value.status_code == 401
+    assert exc.value.status_code == 401, "Invalid user ID must return HTTP 401"

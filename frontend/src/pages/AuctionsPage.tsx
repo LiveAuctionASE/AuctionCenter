@@ -1,12 +1,13 @@
 import { Link } from 'react-router';
 import { PageHeading } from '../components/atoms/PageHeading';
 import { Alert } from '../components/molecules/Alert';
+import { AuctionPhaseRow } from '../components/molecules/AuctionPhaseRow';
+import { AuctionSchedule } from '../components/molecules/AuctionSchedule';
 import { Card } from '../components/molecules/Card';
 import { EmptyState } from '../components/molecules/EmptyState';
 import { LoadingState } from '../components/molecules/LoadingState';
 import { useAsyncData } from '../hooks/useAsyncData';
 import { getAuctions } from '../services/auctionService';
-import { formatDateTime } from '../utils/format';
 
 export function AuctionsPage() {
   return (
@@ -46,19 +47,18 @@ function AuctionList() {
       {auctions.map((auction) => (
         <Card
           key={auction.id}
-          title={<Link to={`/auctions/${auction.id}`}>{auction.title}</Link>}
+          title={
+            <Link to={`/auctions/${encodeURIComponent(auction.id)}`}>
+              {auction.title}
+            </Link>
+          }
         >
           <p>{auction.description}</p>
-          <dl className="details">
-            <dt>Starts</dt>
-            <dd>
-              <time dateTime={auction.startsAt}>
-                {formatDateTime(auction.startsAt)}
-              </time>
-            </dd>
+          <AuctionSchedule auction={auction}>
+            <AuctionPhaseRow auction={auction} />
             <dt>Lots</dt>
             <dd>{auction.lotCount}</dd>
-          </dl>
+          </AuctionSchedule>
         </Card>
       ))}
     </div>

@@ -28,3 +28,19 @@ reproducible, secure and independently deployable images.
 - Automated verification of basic service availability.
 
 CI integration and production deployment remain follow-up work.
+
+## Implementation Update – 2026-12-20
+
+The Media Service follows the existing backend container build
+and versioning decisions.
+
+- Python 3.14 is used for the FastAPI runtime.
+- The service uses a multi-stage Docker build and a non-root user.
+- Uploaded files are preserved in a named Docker volume.
+- Service availability and database connectivity are verified
+  through separate health endpoints and container smoke tests.
+- The Media Service image is built, versioned, and verified
+  through the backend CI pipeline.
+
+CI integration is implemented for the current backend services.
+Production deployment remains follow-up work.

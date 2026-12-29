@@ -1,7 +1,8 @@
-import { useId } from 'react';
 import type { LotPhotos } from '../../hooks/useLotPhotos';
 import { photoRules, photoTypes } from '../../utils/lotPhotos';
 import { Button } from '../atoms/Button';
+import { FieldGroup } from '../molecules/FieldGroup';
+import { FileUploadField } from '../molecules/FileUploadField';
 import { Alert } from '../molecules/Alert';
 // Moving a photo moves its buttons too, so keep keyboard focus on the moved photo.
 function focusAfterMove(id: string, step: -1 | 1) {
@@ -22,13 +23,26 @@ export function PhotoManager({
   state: LotPhotos;
   error?: string;
 }) {
-  const id = useId();
   const { photos, mainPhotoId, uploading } = state;
   return (
-    <fieldset className="photo-manager" aria-describedby={`${id}-rules`}>
-      <legend>Photos</legend>
-      <p id={`${id}-rules`} className="field-hint">
-        {photoRules} The main photo is shown first to bidders.
+    <FieldGroup
+      title="Photos"
+      className="photo-manager"
+      icon="image"
+      step="03"
+      description="A great first impression starts with a great photo."
+    >
+      <FileUploadField
+        label="Add photos"
+        hint={photoRules}
+        accept={photoTypes.join(',')}
+        error={error}
+        onFiles={(files, form) => {
+          void state.add(files, form);
+        }}
+      />
+      <p className="field-hint">
+        The first photo is selected as the main image. You can change it below.
       </p>
       {state.errors.length > 0 && (
         <Alert tone="error" title="Some photos were not added">
@@ -99,29 +113,6 @@ export function PhotoManager({
           Uploading {uploading} {uploading === 1 ? 'photo' : 'photos'}…
         </p>
       )}
-      <div className="field">
-        <label htmlFor={`${id}-input`}>Add photos</label>
-        <input
-          id={`${id}-input`}
-          name="photos"
-          className="input"
-          type="file"
-          accept={photoTypes.join(',')}
-          multiple
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
-          onChange={(event) => {
-            const files = [...(event.currentTarget.files ?? [])];
-            event.currentTarget.value = '';
-            void state.add(files, event.currentTarget.form);
-          }}
-        />
-        {error && (
-          <p id={`${id}-error`} className="field-error">
-            {error}
-          </p>
-        )}
-      </div>
-    </fieldset>
+    </FieldGroup>
   );
 }

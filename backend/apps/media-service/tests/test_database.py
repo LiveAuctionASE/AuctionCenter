@@ -8,7 +8,11 @@ def test_database_connection():
         with closing(connection.cursor()) as cursor:
             cursor.execute("SELECT current_user, current_database()")
 
-            assert tuple(cursor.fetchone()) == (
+            row = cursor.fetchone()
+
+            assert row is not None, "Database connection returned no result"
+
+            assert tuple(row) == (
                 "media_service_user",
                 "auctioncenter_db",
-            )
+            ), "Unexpected database user or database name"
