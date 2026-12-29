@@ -14,11 +14,12 @@ import { AccessAuthGuard } from './guards/access-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
 import { InternalAuthMiddleware } from './internal-auth.middleware';
 import { InternalController } from './internal.controller';
+import { UsersRpcController } from './users-rpc.controller';
 import { MailerService } from './mailer.service';
 
 @Module({
   imports: [UsersModule, SessionsModule],
-  controllers: [AuthController, InternalController],
+  controllers: [AuthController, InternalController, UsersRpcController],
   providers: [
     AuthService,
     MailerService,

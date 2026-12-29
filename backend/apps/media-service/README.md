@@ -98,6 +98,8 @@ The following metadata is stored in PostgreSQL:
 - File size in bytes
 - Upload timestamp
 
+`GET /api/media/{file_id}` returns the file ID when the authenticated user owns an active upload. Auction Service uses this endpoint to validate media associations.
+
 ## Architecture
 
 The Media Service separates responsibilities into
@@ -145,6 +147,6 @@ http://localhost:3002/docs
 
 ## Current Limitations
 
-- File retrieval by ID is not implemented yet.
+- Binary file retrieval by ID is not implemented yet.
 - File type and size validation are not implemented yet.
 - Media Service Docker deployment is not implemented yet.

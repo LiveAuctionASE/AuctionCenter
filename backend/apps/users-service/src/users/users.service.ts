@@ -12,7 +12,7 @@ import { RecoveryRepository } from '../recovery/recovery.repository';
 import { PasswordService } from '../security/password.service';
 import { SessionsService } from '../sessions/sessions.service';
 import { assertLastAdminPreserved } from './last-admin';
-import { UsersRepository } from './users.repository';
+import { UsersRepository, type UserProfile } from './users.repository';
 
 @Injectable()
 export class UsersService {
@@ -151,6 +151,10 @@ export class UsersService {
     limit: number,
   ): Promise<AuthUser[]> {
     return this.users.list(search, page, limit);
+  }
+
+  async lookupProfiles(userIds: string[]): Promise<UserProfile[]> {
+    return this.users.findProfilesByIds(userIds);
   }
 
   async updateAccount(

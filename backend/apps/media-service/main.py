@@ -8,7 +8,7 @@ from fastapi import FastAPI, Header, HTTPException, UploadFile
 from jwt.exceptions import InvalidTokenError
 
 from database import get_connection
-from media_repository import save_file_metadata
+from media_repository import find_active_file_for_user, save_file_metadata
 from media_service import upload_file
 
 app = FastAPI(title="Media Service")
@@ -74,3 +74,20 @@ def upload(
         persist_metadata=persist_metadata,
         created_by=created_by,
     )
+
+
+@app.get("/api/media/{file_id}")
+def get_media(
+    file_id: UUID,
+    authorization: str | None = Header(default=None),
+):
+    user_id = get_user_id(authorization)
+    with closing(get_connection()) as connection:
+        matching_id = find_active_file_for_user(
+            connection,
+            file_id=file_id,
+            user_id=user_id,
+        )
+    if matching_id is None:
+        raise HTTPException(status_code=404, detail="Media file was not found")
+    return {"id": str(matching_id)}

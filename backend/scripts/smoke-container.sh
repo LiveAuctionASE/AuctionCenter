@@ -7,8 +7,16 @@ curl --fail --silent --show-error \
 curl --fail --silent --show-error \
   http://127.0.0.1:3001/api/health
 
+curl --fail --silent --show-error \
+  http://127.0.0.1:3003/api/health
+
 response=$(curl --fail --silent --show-error \
   http://127.0.0.1:3001/api/health/database)
+
+[[ "$response" =~ \"status\"[[:space:]]*:[[:space:]]*\"connected\" ]]
+
+response=$(curl --fail --silent --show-error \
+  http://127.0.0.1:3003/api/health/database)
 
 [[ "$response" =~ \"status\"[[:space:]]*:[[:space:]]*\"connected\" ]]
 
