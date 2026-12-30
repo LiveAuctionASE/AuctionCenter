@@ -9,3 +9,7 @@ class LLMProvider(Protocol):
         system_instruction: str,
         response_schema: dict[str, Any],
     ) -> str: ...
+
+
+class LLMProviderError(Exception):
+    pass
