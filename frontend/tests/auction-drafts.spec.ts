@@ -35,9 +35,12 @@ function draftsApi(initial: ManagedAuction[] = []) {
       );
       return { json: auctions.find((auction) => auction.id === id) };
     }
-    if (/\/(registrations|disputes)$/.test(path)) return { json: [] };
+    if (/\/(registrations|disputes|lots)$/.test(path)) return { json: [] };
+    if (path.endsWith('/publication-check'))
+      return { json: { ready: false, problems: [{ code: 'NO_LOTS' }] } };
   };
 }
+const status = (page: Page) => page.locator('dt:text-is("Status") + dd');
 
 async function fillAuction(
   page: Page,
@@ -69,7 +72,7 @@ test('managers create a draft auction that stays in the management list', async 
   await expect(
     page.getByText('Draft auction created.', { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText('Status: draft', { exact: true })).toBeVisible();
+  await expect(status(page)).toHaveText('Draft');
   expect(requests.find((entry) => entry.method === 'POST')?.body).toEqual({
     title: 'Spring art sale',
     description: 'Paintings and prints.',
@@ -208,12 +211,15 @@ test('a failed save keeps the entered values and blocks double submission', asyn
 test('published auctions cannot be edited through the draft form', async ({
   page,
 }) => {
-  const published = { ...managedAuction, status: 'published' as const };
+  // The backend sends the lifecycle, so the status does not depend on today.
+  const published = {
+    ...managedAuction,
+    status: 'published' as const,
+    lifecycle: 'published' as const,
+  };
   await mockApi(page, draftsApi([published]));
   await page.goto('/management/auctions/a1');
-  await expect(
-    page.getByText('Status: published', { exact: true }),
-  ).toBeVisible();
+  await expect(status(page)).toHaveText('Published');
   await expect(page.getByRole('link', { name: 'Edit details' })).toHaveCount(0);
   await page.goto('/management/auctions/a1/edit');
   await expect(

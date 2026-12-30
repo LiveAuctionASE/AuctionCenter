@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react';
-import type { AuctionPhase, LotPhase } from '../../utils/lifecycle';
+import type { AuctionLifecycle } from '../../types/auction';
+import type { LotPhase } from '../../utils/lifecycle';
 
 export function StatusBadge({
   tone = 'neutral',
   children,
   dot = false,
 }: {
-  tone?: 'neutral' | 'success' | 'info' | 'warning' | AuctionPhase | LotPhase;
+  tone?:
+    'neutral' | 'success' | 'info' | 'warning' | AuctionLifecycle | LotPhase;
   dot?: boolean;
   children: ReactNode;
 }) {

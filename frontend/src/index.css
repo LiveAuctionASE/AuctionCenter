@@ -419,6 +419,25 @@ tbody tr:last-child td {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.schedule-list {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+  padding-left: 1.5rem;
+}
+.schedule-list li {
+  overflow-wrap: anywhere;
+}
+.schedule-list span {
+  display: block;
+}
+.schedule-lot {
+  font-weight: 600;
+}
+.schedule-outside {
+  color: var(--color-error);
+  font-weight: 600;
+}
 .lot-gallery {
   display: grid;
   gap: var(--space-sm);
@@ -610,7 +629,8 @@ textarea.input {
   color: var(--color-link-hover);
   background: var(--color-info-background);
 }
-.status-badge-warning {
+.status-badge-warning,
+.status-badge-closing {
   color: var(--color-warning);
   background: var(--color-warning-background);
 }

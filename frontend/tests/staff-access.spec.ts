@@ -256,9 +256,12 @@ function managementHandler() {
       return { json: terms };
     }
     if (path.endsWith('/publish')) {
-      auction = { ...auction, status: 'published' };
+      auction = { ...auction, status: 'published', lifecycle: 'published' };
       return { json: auction };
     }
+    if (path.endsWith('/publication-check'))
+      return { json: { ready: true, problems: [] } };
+    if (path.endsWith('/lots')) return { json: [] };
     if (path.endsWith('/registrations')) return { json: registrations };
     if (path.endsWith('/registrations/r1')) {
       registrations = [{ ...registration, ...body } as AuctionRegistration];
@@ -288,9 +291,9 @@ test('managers save terms, publish, review registrations, and resolve disputes',
   await page
     .getByRole('button', { name: 'Publish auction', exact: true })
     .click();
-  await expect(
-    page.getByText('Status: published', { exact: true }),
-  ).toBeVisible();
+  await expect(page.locator('dt:text-is("Status") + dd')).toHaveText(
+    'Published',
+  );
   await page
     .getByRole('form', { name: 'Review alex@example.com' })
     .getByRole('button', { name: 'Save decision' })
@@ -344,10 +347,13 @@ test('account and staff forms fit a 375px screen', async ({ page }) => {
       return { json: [managedAuction] };
     if (
       path === '/catalogue/lots' ||
+      path.endsWith('/lots') ||
       path.endsWith('/registrations') ||
       path.endsWith('/disputes')
     )
       return { json: [] };
+    if (path.endsWith('/publication-check'))
+      return { json: { ready: false, problems: [{ code: 'NO_LOTS' }] } };
   });
   for (const [path, ready] of [
     ['/account', 'Save account'],

@@ -9,7 +9,7 @@ import {
 import { localDateTime } from '../../utils/localTime';
 import { TextField } from '../molecules/TextField';
 import { TextAreaField } from '../molecules/TextAreaField';
-import { Alert } from '../molecules/Alert';
+import { KeptEntriesNotice } from '../molecules/KeptEntriesNotice';
 import { ActionForm } from './ActionForm';
 export function AuctionEditor({
   auction,
@@ -44,14 +44,7 @@ export function AuctionEditor({
     >
       {(errors) => (
         <>
-          {draft && (
-            <Alert tone="success" title="Your entries were kept">
-              <p>
-                Your session ended before they were saved. Check them and save
-                again.
-              </p>
-            </Alert>
-          )}
+          {draft && <KeptEntriesNotice />}
           <TextField
             name="title"
             label="Title"

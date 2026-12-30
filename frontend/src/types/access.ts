@@ -22,7 +22,16 @@ export type Dispute = {
   status: 'open' | 'resolved' | 'dismissed';
   resolution?: string;
 };
-export type ManagedAuction = Auction & { status: AuctionStatus };
+// Lots close one after another in lot-number order: the first at
+// firstClosesAt (UTC), each next one intervalMinutes later.
+export type ClosingSchedule = {
+  firstClosesAt: string;
+  intervalMinutes: number;
+};
+export type ManagedAuction = Auction & {
+  status: AuctionStatus;
+  closingSchedule?: ClosingSchedule | null;
+};
 export type AuctionInput = Pick<
   Auction,
   'title' | 'description' | 'startsAt' | 'endsAt'
@@ -43,6 +52,23 @@ export type LotInput = Omit<
 > & {
   status: 'draft' | 'ready';
   photoIds: string[];
+};
+// A lot as the auction manager sees it for scheduling.
+export type ManagedLot = Pick<
+  CatalogueLot,
+  'id' | 'lotNumber' | 'title' | 'status' | 'closesAt'
+>;
+// One thing that prevents publication, found by the backend. lot names the
+// affected lot; field names the missing information.
+export type PublicationProblem = {
+  code: string;
+  field?: string;
+  lot?: { id: string; lotNumber: number; title: string };
+  message?: string;
+};
+export type PublicationCheck = {
+  ready: boolean;
+  problems: PublicationProblem[];
 };
 export type AccountAccess = { roles: Role[]; status: AccountStatus };
 export type AdminAccount = User;

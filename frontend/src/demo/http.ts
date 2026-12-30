@@ -1,13 +1,18 @@
+import type { AuctionLifecycle } from '../types/auction';
+import type { CatalogueLot, ManagedAuction } from '../types/access';
 import type { Role } from '../types/auth';
 import type { DemoContext } from './types';
 import { currentAccount } from './store';
 export class DemoError extends Error {
   readonly status: number;
   readonly code: string;
-  constructor(status: number, code: string) {
+  // Sent in the response body next to the code, such as publication problems.
+  readonly details: Record<string, unknown>;
+  constructor(status: number, code: string, details = {}) {
     super(code);
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 export function check(
@@ -43,10 +48,29 @@ export function auctionFor(ctx: DemoContext, id: string, published = false) {
   );
   return auction;
 }
+// Worked out by the server from the status, the auction times and the lot
+// closing times: closing starts when the first lot closes.
+function lifecycleOf(
+  auction: ManagedAuction,
+  lots: CatalogueLot[],
+  now: number,
+): AuctionLifecycle {
+  if (auction.status === 'draft') return 'draft';
+  const closing = lots.map((lot) => Date.parse(lot.closesAt));
+  const end = Date.parse(auction.endsAt);
+  // Closed when the auction ends or its last lot has closed.
+  const last = closing.length ? Math.min(end, Math.max(...closing)) : end;
+  if (auction.status === 'closed' || now >= last) return 'closed';
+  if (now >= Math.min(...closing)) return 'closing';
+  return now >= Date.parse(auction.startsAt) ? 'open' : 'published';
+}
 export function auctionList(ctx: DemoContext) {
-  return ctx.state.auctions.map((auction) => ({
-    ...auction,
-    lotCount: ctx.state.lots.filter((lot) => lot.auctionId === auction.id)
-      .length,
-  }));
+  return ctx.state.auctions.map((auction) => {
+    const lots = ctx.state.lots.filter((lot) => lot.auctionId === auction.id);
+    return {
+      ...auction,
+      lotCount: lots.length,
+      lifecycle: lifecycleOf(auction, lots, ctx.now),
+    };
+  });
 }

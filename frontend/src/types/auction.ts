@@ -1,5 +1,10 @@
 // Public auctions only ever have the status published or closed.
 export type AuctionStatus = 'draft' | 'published' | 'closed';
+// Where an auction is in its lifecycle, worked out by the backend: published
+// (not started yet), open for bidding, closing (its lots close one after
+// another) or closed.
+export type AuctionLifecycle =
+  'draft' | 'published' | 'open' | 'closing' | 'closed';
 
 export type Auction = {
   id: string;
@@ -9,6 +14,7 @@ export type Auction = {
   endsAt: string;
   lotCount: number;
   status?: AuctionStatus;
+  lifecycle?: AuctionLifecycle;
 };
 
 export type LotPhoto = { id: string; url: string };

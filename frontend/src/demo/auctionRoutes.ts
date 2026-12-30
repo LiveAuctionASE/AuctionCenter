@@ -195,23 +195,6 @@ function saveAuction(ctx: DemoContext, auctionId?: string) {
     ctx.state.auctions.push({ ...details, id, status: 'draft', lotCount: 0 });
   return auctionList(ctx).find((auction) => auction.id === id);
 }
-function publish(ctx: DemoContext, auctionId: string) {
-  requireUser(ctx, ['auction-manager']);
-  const auction = auctionFor(ctx, auctionId);
-  check(auction.status === 'draft', 409, 'ALREADY_PUBLISHED');
-  termsFor(ctx, auctionId);
-  const lots = ctx.state.lots.filter((lot) => lot.auctionId === auctionId);
-  check(
-    lots.length && lots.every((lot) => lot.status === 'ready'),
-    409,
-    'LOTS_NOT_READY',
-  );
-  lots.forEach((lot) => {
-    lot.status = 'published';
-  });
-  auction.status = 'published';
-  return auction;
-}
 function saveLot(ctx: DemoContext, lotId?: string) {
   requireUser(ctx, ['cataloguer']);
   const auction = auctionFor(ctx, value(ctx, 'auctionId'));
@@ -316,7 +299,10 @@ export const auctionRoutes: DemoRoute[] = [
   {
     method: 'get',
     path: /^\/auctions\/([^/]+)$/,
-    handle: (ctx, m) => auctionFor(ctx, m[1], true),
+    handle: (ctx, m) => {
+      auctionFor(ctx, m[1], true);
+      return auctionList(ctx).find((auction) => auction.id === m[1]);
+    },
   },
   {
     method: 'get',
@@ -418,11 +404,6 @@ export const auctionRoutes: DemoRoute[] = [
     method: 'put',
     path: /^\/management\/auctions\/([^/]+)\/terms$/,
     handle: (ctx, m) => saveTerms(ctx, m[1]),
-  },
-  {
-    method: 'post',
-    path: /^\/management\/auctions\/([^/]+)\/publish$/,
-    handle: (ctx, m) => publish(ctx, m[1]),
   },
   {
     method: 'get',
