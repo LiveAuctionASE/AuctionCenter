@@ -238,12 +238,12 @@ and direct pushes. Workflow files alone do not enable these GitHub settings.
 
 ### Python services checks (Python 3.14 / FastAPI)
 
-Python services use a shared CI matrix. Currently, the matrix includes the Media Service.
+Python services use a shared CI matrix. Currently, the matrix includes the Media Service and Catalog Assistant Service.
 
 - Python dependency installation.
 - Ruff linting and formatting checks.
 - Code duplication analysis using jscpd (maximum 5%).
-- PostgreSQL database setup and migrations.
+- PostgreSQL database setup and migrations for services that require a database.
 - Automated tests with pytest and coverage reporting.
 - Python service API smoke tests.
 
@@ -253,9 +253,9 @@ Docker validation runs after the Backend and Python services checks succeed.
 
 The CI pipeline:
 
-- Builds versioned Docker images for the API Gateway, Users Service, and Media Service.
+- Builds versioned Docker images for the API Gateway, Users Service, Auction Service, Media Service, and Catalog Assistant Service.
 - Tags images using the Git commit SHA.
-- Starts PostgreSQL, Mailpit, Users Service, API Gateway, and Media Service with Docker Compose.
+- Starts PostgreSQL, Mailpit, RabbitMQ, Users Service, API Gateway, Auction Service, Media Service, and Catalog Assistant Service with Docker Compose.
 - Runs container smoke tests.
 - Uploads the versioned backend images as CI artifacts.
 

@@ -46,6 +46,18 @@ Auction Service asks Users Service to validate active JWT sessions and current r
 
 The shared messaging package defines service-to-service contracts, but each app owns its JWT verification code and reads the same `JWT_ACCESS_SECRET`, issuer, and audience.
 
+## Catalog Assistant Service
+
+The Catalog Assistant Service is a stateless FastAPI microservice
+running on port 3004. It generates structured lot drafts using Gemini
+and validates the output with Pydantic.
+
+It delegates session validation to Users Service over REST and
+requires the cataloguer role.
+
+For configuration, API endpoints, testing, and deployment, see the
+[Catalog Assistant Service README](apps/catalog-assistant-service/README.md).
+
 ## JWT authentication
 
 Access tokens are signed with `@nestjs/jwt` and `jsonwebtoken`, algorithm **HS256 only**. The secret comes from `JWT_ACCESS_SECRET` (at least 32 characters). The value `change_me` is rejected at startup. Secrets are not committed.
@@ -297,6 +309,11 @@ service are in `docker-compose.yml`. Images are tagged
 `auctioncenter-api-gateway:${IMAGE_VERSION:-dev}`, and
 `auctioncenter-media-service:${IMAGE_VERSION:-dev}`.
 
+The Catalog Assistant Service is also included in `docker-compose.yml`.
+Its image is tagged `auctioncenter-catalog-assistant-service:${IMAGE_VERSION:-dev}`.
+Configure `GEMINI_API_KEY` and, optionally, `GEMINI_MODEL` in `backend/.env`.
+The service does not require a database or persistent storage.
+
 ```bash
 docker compose build
 docker compose up -d
@@ -342,6 +359,7 @@ From the `backend/` directory, using PowerShell:
 $env:IMAGE_VERSION = git rev-parse --short HEAD
 docker compose build api-gateway users-service auction-service
 docker compose build api-gateway users-service media-service
+docker compose build catalog-assistant-service
 docker compose up -d --no-build --wait
 ```
 
@@ -361,6 +379,8 @@ The script checks the gateway, users and Auction Service health endpoints and
 both database connections.
 The script checks the gateway, users service, and media service health
 endpoints, as well as the users and media service database connections.
+The smoke tests also verify the Catalog Assistant Service health
+endpoint on port 3004 without calling Gemini.
 
 ### Rollback
 
@@ -372,7 +392,7 @@ $env:IMAGE_VERSION = "previous-commit-tag"
 docker compose up -d --no-build --wait
 ```
 
-Replace `previous-commit-tag` with the actual retained image tag. All three
+Replace `previous-commit-tag` with the actual retained image tag. All required
 application images must be available locally and compatible with the
 current database schema and configuration. Database migrations are not
 automatically rolled back.
