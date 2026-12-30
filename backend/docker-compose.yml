@@ -223,6 +223,9 @@ services:
     environment:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      USERS_SERVICE_URL: http://users-service:3001
+      USERS_SERVICE_TIMEOUT_MS: "5000"
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
     ports:
       - "127.0.0.1:3004:3004"
     healthcheck:

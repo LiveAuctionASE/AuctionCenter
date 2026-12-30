@@ -186,11 +186,13 @@ def test_catalog_endpoint_rejects_invalid_auth_header(client, sdk_client):
         (401, "SESSION_REVOKED", 401),
         (401, "INTERNAL_UNAUTHORIZED", 503),
         (500, "AUTH_SERVICE_UNAVAILABLE", 503),
+        (422, "INVALID_INPUT", 401),
     ],
     ids=[
         "invalid-session",
         "invalid-internal-credentials",
         "users-service-error",
+        "invalid-token-input",
     ],
 )
 def test_catalog_endpoint_handles_session_validation_failure(
@@ -242,12 +244,26 @@ def test_catalog_endpoint_handles_users_service_timeout(client, sdk_client):
     )
 
 
+@pytest.mark.parametrize(
+    "invalid_response",
+    [
+        {"unexpected": "response"},
+        {
+            "user": {
+                "status": "active",
+                "roles": "cataloguer",
+            }
+        },
+    ],
+    ids=["missing-user", "invalid-roles-type"],
+)
 def test_catalog_endpoint_handles_invalid_users_response(
     client,
     sdk_client,
     users_response,
+    invalid_response,
 ):
-    users_response.json.return_value = {"unexpected": "response"}
+    users_response.json.return_value = invalid_response
 
     response = client.post(ENDPOINT, json={"notes": "oak chest"})
 

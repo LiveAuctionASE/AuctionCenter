@@ -227,6 +227,12 @@ jobs:
           - service: catalog-assistant-service
             coverage_args: >-
               --cov=main
+              --cov=auth
+              --cov=schemas
+              --cov=catalog_service
+              --cov=gemini_provider
+              --cov=llm_provider
+              --cov=prompts
 
     defaults:
       run:
