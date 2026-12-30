@@ -1,9 +1,10 @@
 import os
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from google import genai
 from pydantic import ValidationError
 
+from auth import require_cataloguer
 from catalog_service import generate_draft
 from gemini_provider import GeminiProvider
 from llm_provider import LLMProviderError
@@ -17,7 +18,11 @@ def health_check():
     return {"status": "ok"}
 
 
-@app.post("/api/catalog/drafts", response_model=CatalogDraftResponse)
+@app.post(
+    "/api/catalog/drafts",
+    response_model=CatalogDraftResponse,
+    dependencies=[Depends(require_cataloguer)],
+)
 def create_catalog_draft(
     request: CatalogDraftRequest,
 ) -> CatalogDraftResponse:
